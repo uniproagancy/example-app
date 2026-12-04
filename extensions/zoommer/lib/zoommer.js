@@ -39,7 +39,17 @@ export function createZoommerReader() {
         throw new Blocked('zoommer_tab_timeout');
     }
 
-    async function tab() {
+    let opening = null;
+
+    function tab() {
+        opening ??= findTab().finally(() => {
+            opening = null;
+        });
+
+        return opening;
+    }
+
+    async function findTab() {
         const {[TAB_KEY]: saved} = await chrome.storage.session.get(TAB_KEY);
 
         if (Number.isInteger(saved)) {
@@ -61,13 +71,13 @@ export function createZoommerReader() {
     }
 
     async function getJson(url, interval) {
-        const wait = last + interval - Date.now();
+        const now = Date.now();
+        const slot = Math.max(now, last + interval);
+        last = slot;
 
-        if (wait > 0) {
-            await sleep(wait);
+        if (slot > now) {
+            await sleep(slot - now);
         }
-
-        last = Date.now();
 
         const target = await tab();
         let result;
@@ -119,5 +129,17 @@ export function createZoommerReader() {
         await chrome.windows.update(target.windowId, {focused: true});
     }
 
-    return {getJson, show};
+    function holdFor(ms) {
+        const until = Date.now() + ms;
+
+        if (until - last < 1000) {
+            return false;
+        }
+
+        last = until;
+
+        return true;
+    }
+
+    return {getJson, show, holdFor};
 }

@@ -234,6 +234,7 @@ new class extends Component
             'newest' => $products->sortBy([['inStock', 'desc'], ['isNew', 'desc'], ['id', 'desc']]),
             default => $products->sortBy([
                 ['inStock', 'desc'],
+                fn (array $a, array $b) => ($b['priority'] ?? 0) <=> ($a['priority'] ?? 0),
                 fn (array $a, array $b) => $this->categoryId ? ($treeOrder[$a['categoryId']] ?? PHP_INT_MAX) <=> ($treeOrder[$b['categoryId']] ?? PHP_INT_MAX) : 0,
                 ['sold', 'desc'],
                 fn (array $a, array $b) => filled($b['image']) <=> filled($a['image']),

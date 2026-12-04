@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Storage;
 
-#[Fillable(['category_id', 'brand_id', 'sku', 'supplier_sku', 'price', 'old_price', 'cost_price', 'price_lock', 'taxonomy_lock', 'stock', 'weight', 'warranty_months', 'variant_group', 'is_active', 'is_new', 'is_preorder', 'release_date', 'position', 'synced_at'])]
+#[Fillable(['category_id', 'brand_id', 'sku', 'supplier_sku', 'price', 'old_price', 'cost_price', 'price_lock', 'taxonomy_lock', 'stock', 'weight', 'warranty_months', 'variant_group', 'is_active', 'is_new', 'is_preorder', 'release_date', 'position', 'priority', 'synced_at'])]
 class Product extends Model
 {
     use HasTranslations;
@@ -41,6 +41,7 @@ class Product extends Model
             'is_active' => 'boolean',
             'is_new' => 'boolean',
             'position' => 'integer',
+            'priority' => 'integer',
         ];
     }
 

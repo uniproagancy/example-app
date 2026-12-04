@@ -4,6 +4,44 @@
 @endphp
 
 <x-filament-panels::page>
+    @assets
+        <script>
+            window.elioShrinkPhoto = async function (file, maxSide = 1800, quality = 0.82) {
+                if (! file || ! file.type || ! file.type.startsWith('image/')) {
+                    return file;
+                }
+
+                const address = URL.createObjectURL(file);
+
+                try {
+                    const image = await new Promise((resolve, reject) => {
+                        const element = new Image();
+                        element.onload = () => resolve(element);
+                        element.onerror = reject;
+                        element.src = address;
+                    });
+
+                    const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+                    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+                    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+
+                    const blob = await new Promise((resolve, reject) => canvas.toBlob(
+                        (result) => result ? resolve(result) : reject(new Error('empty')),
+                        'image/jpeg',
+                        quality,
+                    ));
+
+                    return blob.size < file.size || file.type !== 'image/jpeg'
+                        ? new File([blob], 'serial.jpg', { type: 'image/jpeg' })
+                        : file;
+                } finally {
+                    URL.revokeObjectURL(address);
+                }
+            };
+        </script>
+    @endassets
     <div class="flex flex-col gap-4">
         <x-filament::input.wrapper prefix-icon="heroicon-m-magnifying-glass">
             <x-filament::input type="search" wire:model.live.debounce.400ms="search" :placeholder="__('courier.deliveries.search')" />
@@ -85,27 +123,65 @@
                                     </label>
                                 </div>
 
-                                <div class="flex flex-wrap items-center gap-3">
-                                    @if ($photo)
-                                        <img src="{{ $photo->temporaryUrl() }}" alt="" class="size-20 rounded-lg object-cover ring-1 ring-gray-950/10">
-                                    @elseif ($item->serial_photo)
-                                        <a href="{{ route('serial-photo', $item) }}" target="_blank">
-                                            <img src="{{ route('serial-photo', $item) }}" alt="" class="size-20 rounded-lg object-cover ring-1 ring-gray-950/10">
-                                        </a>
-                                    @endif
+                                <div
+                                    class="flex flex-col gap-2"
+                                    x-data="{
+                                        busy: false,
+                                        progress: 0,
+                                        failed: false,
+                                        async pick(event) {
+                                            const original = event.target.files[0];
+                                            event.target.value = '';
 
-                                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-primary-600 ring-1 ring-primary-600/30 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-white/5">
-                                        <x-filament::icon icon="heroicon-m-camera" class="size-5" />
-                                        <span wire:loading.remove wire:target="photos.{{ $key }}">{{ $photo || $item->serial_photo ? __('courier.deliveries.retake_photo') : __('courier.deliveries.take_photo') }}</span>
-                                        <span wire:loading wire:target="photos.{{ $key }}">{{ __('courier.deliveries.uploading') }}</span>
-                                        <input type="file" accept="image/*" capture="environment" wire:model="photos.{{ $key }}" class="sr-only">
-                                    </label>
+                                            if (! original) {
+                                                return;
+                                            }
 
-                                    <x-filament::button wire:click="saveItem({{ $item->id }})" wire:target="saveItem({{ $item->id }}), photos.{{ $key }}" class="ms-auto">
-                                        {{ __('courier.deliveries.save') }}
-                                    </x-filament::button>
+                                            this.busy = true;
+                                            this.failed = false;
+                                            this.progress = 0;
+
+                                            let file = original;
+
+                                            try {
+                                                file = await window.elioShrinkPhoto(original);
+                                            } catch (error) {
+                                                file = original;
+                                            }
+
+                                            $wire.upload(
+                                                'photos.{{ $key }}',
+                                                file,
+                                                () => { this.busy = false },
+                                                () => { this.busy = false; this.failed = true },
+                                                (event) => { this.progress = event.detail.progress },
+                                            );
+                                        },
+                                    }"
+                                >
+                                    <div class="flex flex-wrap items-center gap-3">
+                                        @if ($photo)
+                                            <img src="{{ $photo->temporaryUrl() }}" alt="" class="size-20 rounded-lg object-cover ring-1 ring-gray-950/10">
+                                        @elseif ($item->serial_photo)
+                                            <a href="{{ route('serial-photo', $item) }}" target="_blank">
+                                                <img src="{{ route('serial-photo', $item) }}" alt="" class="size-20 rounded-lg object-cover ring-1 ring-gray-950/10">
+                                            </a>
+                                        @endif
+
+                                        <label class="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-primary-600 ring-1 ring-primary-600/30 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-white/5" :class="busy && 'pointer-events-none opacity-70'">
+                                            <x-filament::icon icon="heroicon-m-camera" class="size-5" />
+                                            <span x-show="! busy">{{ $photo || $item->serial_photo ? __('courier.deliveries.retake_photo') : __('courier.deliveries.take_photo') }}</span>
+                                            <span x-show="busy" x-cloak x-text="@js(__('courier.deliveries.uploading')) + (progress ? ' ' + progress + '%' : '')"></span>
+                                            <input type="file" accept="image/*" capture="environment" x-on:change="pick($event)" class="sr-only">
+                                        </label>
+
+                                        <x-filament::button wire:click="saveItem({{ $item->id }})" wire:target="saveItem({{ $item->id }})" x-bind:disabled="busy" class="ms-auto">
+                                            {{ __('courier.deliveries.save') }}
+                                        </x-filament::button>
+                                    </div>
+                                    <span x-show="failed" x-cloak class="text-xs font-medium text-danger-600">{{ __('courier.deliveries.upload_failed') }}</span>
+                                    @error('photos.'.$key) <span class="text-xs text-danger-600">{{ $message }}</span> @enderror
                                 </div>
-                                @error('photos.'.$key) <span class="text-xs text-danger-600">{{ $message }}</span> @enderror
                             </div>
                         @endforeach
                     </div>

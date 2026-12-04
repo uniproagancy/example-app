@@ -42,7 +42,6 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
-use SplFileObject;
 use Throwable;
 use UnitEnum;
 
@@ -55,6 +54,10 @@ class ImportJson extends Page
     public const MEMORY_LIMIT = '-1';
 
     public const BATCH = 5;
+
+    public const SECONDS_PER_STEP = 15;
+
+    public const RETRIES = 5;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCodeBracketSquare;
 
@@ -84,6 +87,9 @@ class ImportJson extends Page
 
     #[Locked]
     public int $cursor = 0;
+
+    #[Locked]
+    public int $offset = 0;
 
     #[Locked]
     public bool $saving = false;
@@ -179,7 +185,7 @@ class ImportJson extends Page
             Form::make([EmbeddedSchema::make('form')])
                 ->id('form')
                 ->footer([
-                    Actions::make([$this->lookAction(), $this->saveAction()]),
+                    Actions::make([$this->lookAction(), $this->saveAction(), $this->resumeAction()]),
                 ]),
             Callout::make(fn (): string => __('admin.json.summary', ['total' => $this->total, 'valid' => $this->valid]))
                 ->description(fn (): ?string => $this->saving ? __('admin.json.saving', ['done' => $this->cursor, 'total' => $this->total]) : null)
@@ -386,6 +392,7 @@ class ImportJson extends Page
 
         $this->saving = true;
         $this->cursor = 0;
+        $this->offset = 0;
         $this->saved = 0;
         $this->results = [];
         $this->problems = [];
@@ -400,25 +407,34 @@ class ImportJson extends Page
         }
 
         ini_set('memory_limit', self::MEMORY_LIMIT);
+        set_time_limit(0);
 
+        $started = microtime(true);
         $supplier = Supplier::query()->findOrFail($this->supplierId);
         $reader = $this->reader($supplier);
         $assets = app(AltaJsonAssets::class);
-        $file = new SplFileObject(Storage::disk('local')->path($this->path()));
-        $file->seek($this->cursor);
+        $file = fopen(Storage::disk('local')->path($this->path()), 'rb');
+        fseek($file, $this->offset);
         $last = min($this->total, $this->cursor + self::BATCH);
 
-        while ($this->cursor < $last && ! $file->eof()) {
-            $answer = rtrim((string) $file->current(), "\r\n");
-            $file->next();
-            $this->saveOne($importer, $supplier, $reader, $assets, $answer, $this->cursor + 1, $this->total === 1);
+        while ($this->cursor < $last && microtime(true) - $started < self::SECONDS_PER_STEP) {
+            $line = fgets($file);
+
+            if ($line === false) {
+                $this->cursor = $this->total;
+
+                break;
+            }
+
+            $this->offset = (int) ftell($file);
+            $this->saveOne($importer, $supplier, $reader, $assets, rtrim($line, "\r\n"), $this->cursor + 1, $this->total === 1);
             $this->cursor++;
         }
 
-        $file = null;
+        fclose($file);
 
         if ($this->cursor < $this->total) {
-            $this->js('$wire.saveNext()');
+            $this->js($this->continueScript());
 
             return;
         }
@@ -477,7 +493,7 @@ class ImportJson extends Page
         }
 
         if (! $product) {
-            $this->problem($number, __('admin.json.refused'));
+            $this->problem($number, __('admin.json.refused_'.($importer->refusal ?? 'other')));
 
             return;
         }
@@ -491,6 +507,35 @@ class ImportJson extends Page
             'edit' => ProductResource::getUrl('edit', ['record' => $product]),
         ];
         $this->results = array_slice($this->results, -50);
+    }
+
+    protected function continueScript(): string
+    {
+        $retries = self::RETRIES;
+        $message = json_encode(__('admin.json.interrupted'), JSON_UNESCAPED_UNICODE);
+
+        return <<<JS
+            (function step(attempt) {
+                const release = \$wire.\$intercept('saveNext', ({ onError }) => onError(({ preventDefault }) => preventDefault()));
+                \$wire.saveNext().catch(() => {
+                    if (attempt < {$retries}) {
+                        setTimeout(() => step(attempt + 1), 5000 * (attempt + 1));
+                    } else {
+                        alert({$message});
+                    }
+                }).finally(release);
+            })(0)
+            JS;
+    }
+
+    public function resumeAction(): Action
+    {
+        return Action::make('resumeSaving')
+            ->label(__('admin.json.resume'))
+            ->icon(Heroicon::OutlinedPlay)
+            ->color('gray')
+            ->visible(fn (): bool => $this->saving)
+            ->action(fn () => $this->js($this->continueScript()));
     }
 
     protected function reader(Supplier $supplier): AltaJson|ZoommerJson
@@ -612,7 +657,7 @@ class ImportJson extends Page
             Storage::disk('local')->delete($this->path());
         }
 
-        $this->reset(['sourceKey', 'supplierId', 'total', 'valid', 'preview', 'problems', 'cursor', 'saving', 'saved', 'results']);
+        $this->reset(['sourceKey', 'supplierId', 'total', 'valid', 'preview', 'problems', 'cursor', 'offset', 'saving', 'saved', 'results']);
         $this->resetErrorBag();
     }
 

@@ -77,9 +77,10 @@ function base64(bytes) {
 
 export async function collectPhotos(urls) {
     const photos = [];
+    const originals = await Promise.all(urls.map(download));
 
-    for (const url of urls) {
-        const original = await download(url);
+    for (const [index, url] of urls.entries()) {
+        const original = originals[index];
         let bytes = original;
 
         if (!kind(bytes) || bytes.length > PHOTO_MAX || await oversized(bytes)) {

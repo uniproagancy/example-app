@@ -106,6 +106,30 @@ class ImportJsonTest extends TestCase
             ->assertSet('preview.0.state', 'update');
     }
 
+    public function test_refused_products_say_why_and_long_imports_keep_going(): void
+    {
+        $answers = collect(range(1, 7))->map(fn (int $id) => $this->answer($id))->all();
+
+        Livewire::test(ImportJson::class)
+            ->call('uploaded', $this->upload(json_encode($answers)), 'alta.json')
+            ->call('look')
+            ->call('startSaving')
+            ->call('saveNext')
+            ->assertSet('saved', 7);
+
+        Product::query()->where('sku', 'alta-BC2')->sole()->delete();
+
+        Livewire::test(ImportJson::class)
+            ->call('uploaded', $this->upload(json_encode($answers)), 'alta.json')
+            ->call('look')
+            ->call('startSaving')
+            ->assertSet('offset', fn (int $offset) => $offset > 0)
+            ->assertSee(__('admin.json.resume'))
+            ->call('saveNext')
+            ->assertSet('saved', 6)
+            ->assertSee(__('admin.json.refused_deleted'));
+    }
+
     protected function zoommerAnswer(int $id, array $product = [], ?array $assets = null): array
     {
         $answer = ['product' => array_replace([

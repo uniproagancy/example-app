@@ -24,12 +24,20 @@ export function priceOf(product) {
     return current && previous ? Math.min(current, previous) : (current || previous);
 }
 
-export function examine(answer, job) {
+export function barcodeOf(product) {
+    return String(product?.barCode ?? '').replace(/\D+/g, '');
+}
+
+export function examine(answer, job, listed = null) {
     const product = answer?.product;
     const id = positiveId(product?.id);
 
     if (!product || id === null) {
         return {status: 'missing'};
+    }
+
+    if (listed && !listed.has(barcodeOf(product))) {
+        return {status: 'unlisted', id};
     }
 
     if (typeof product.name !== 'string' || product.name.trim() === '') {

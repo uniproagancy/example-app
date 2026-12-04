@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Products\Schemas;
 
+use App\Filament\Pages\ProductPriorities;
 use App\Filament\Support\AttributeOptions;
 use App\Filament\Support\CategoryOptions;
 use App\Filament\Support\Localized;
@@ -310,6 +311,13 @@ class ProductForm
                                 ->label(__('admin.common.position'))
                                 ->helperText(__('admin.products.position_help'))
                                 ->integer()
+                                ->default(0),
+                            TextInput::make('priority')
+                                ->label(__('admin.product_priorities.priority'))
+                                ->helperText(__('admin.product_priorities.help'))
+                                ->integer()
+                                ->minValue(0)
+                                ->maxValue(ProductPriorities::MAX)
                                 ->default(0),
                         ]),
                 ])->columnSpan(['lg' => 1]),

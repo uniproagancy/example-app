@@ -256,6 +256,7 @@ class Catalog
         $order = CategoryTree::order();
 
         return $products->sortBy([
+            fn (array $a, array $b) => ($b['priority'] ?? 0) <=> ($a['priority'] ?? 0),
             fn (array $a, array $b) => ($a['position'] ?? 0) <=> ($b['position'] ?? 0),
             fn (array $a, array $b) => ($order[$a['categoryId']] ?? PHP_INT_MAX) <=> ($order[$b['categoryId']] ?? PHP_INT_MAX),
         ])->values();
@@ -608,6 +609,7 @@ class Catalog
         return [
             'id' => (int) $row['id'],
             'position' => (int) ($row['position'] ?? 0),
+            'priority' => (int) ($row['priority'] ?? 0),
             'sku' => $row['sku'],
             'slug' => $translation['slug'],
             'slugs' => $slugs,
@@ -733,11 +735,12 @@ class Catalog
                 ->whereNull('products.deleted_at')
                 ->where('products.stock', '>', 0)
                 ->when(! $whole, fn ($query) => $query->whereIn('products.id', $ids))
+                ->orderByDesc('products.priority')
                 ->orderBy('products.position')
                 ->orderByDesc('products.id')
                 ->get([
                     'products.id', 'products.category_id', 'products.sku', 'products.supplier_sku', 'products.price', 'products.old_price',
-                    'products.stock', 'products.is_new', 'products.variant_group', 'products.position', 'products.created_at', 'products.updated_at', 'brands.name as brand_name',
+                    'products.stock', 'products.is_new', 'products.variant_group', 'products.position', 'products.priority', 'products.created_at', 'products.updated_at', 'brands.name as brand_name',
                 ])
                 ->map(fn ($row) => (array) $row)
                 ->all(),

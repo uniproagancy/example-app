@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\Log;
 
 class ProductImporter
 {
+    public ?string $refusal = null;
+
     public function __construct(
         protected TaxonomyResolver $taxonomy,
         protected ImageDownloader $images,
@@ -28,6 +30,7 @@ class ProductImporter
 
     public function import(Supplier $supplier, ProductPayload $payload, bool $insist = false): ?Product
     {
+        $this->refusal = null;
         $payload = $this->repair($payload);
 
         [$product, $isNew] = $this->write($supplier, $payload, $insist);
@@ -97,6 +100,7 @@ class ProductImporter
         $required = ! $insist && ($supplier->config['require_stock'] ?? config('import.require_stock', false));
 
         if ($required && $payload->stock <= 0) {
+            $this->refusal = 'stock';
             Log::channel('import')->info('skipped: nothing in stock', [
                 'supplier' => $supplier->code,
                 'external' => $payload->externalId,
@@ -109,6 +113,7 @@ class ProductImporter
         $floor = (float) ($supplier->config['min_cost'] ?? 0);
 
         if ($floor > 0 && $payload->costPrice < $floor) {
+            $this->refusal = 'floor';
             Log::channel('import')->info('skipped: below the supplier floor', [
                 'supplier' => $supplier->code,
                 'external' => $payload->externalId,
@@ -130,6 +135,8 @@ class ProductImporter
         if (! $required || $product->images()->exists()) {
             return true;
         }
+
+        $this->refusal = 'photo';
 
         Log::channel('import')->info('dropped: no photograph', [
             'supplier' => $supplier->code,
@@ -158,6 +165,7 @@ class ProductImporter
     {
         return DB::transaction(function () use ($supplier, $payload, $insist) {
             if ($this->deletedByAdmin($supplier, $payload)) {
+                $this->refusal = 'deleted';
                 $this->log('skipped (deleted)', $supplier, $payload, []);
 
                 return [null, false];

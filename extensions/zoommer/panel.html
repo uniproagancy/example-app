@@ -13,10 +13,13 @@
     <section>
         <h2>1. რა შევაგროვო</h2>
         <fieldset id="options">
+            <label class="inline">ბარკოდების სია <input id="list" type="file" accept=".xlsx,.csv,.txt"> <button id="list-clear" type="button" class="secondary" hidden>სიის მოხსნა</button></label>
+            <p id="list-info" class="hint"></p>
             <label class="inline">ID საიდან <input id="from" type="number" min="1" value="1"> სადამდე <input id="to" type="number" min="1" value="1000"></label>
             <label class="inline">მინიმალური ფასი <input id="min-price" type="number" min="0" step="1" value="0"> ₾ <span class="hint">ამაზე იაფი პროდუქტი ფაილში არ ჩაიწერება</span></label>
             <label class="inline">რაოდენობა <input id="limit" type="number" min="0" value="0"> <span class="hint">0 = ყველა; საცდელად ჩაწერე 3</span></label>
-            <label class="inline">პაუზა მოთხოვნებს შორის <input id="interval" type="number" min="400" step="100" value="1000"> მწ</label>
+            <label class="inline">პაუზა მოთხოვნებს შორის <input id="interval" type="number" min="200" max="5000" step="100" value="500"> მწ <span class="hint">ზუმერი თუ შეზღუდავს, თავისით ორმაგდება</span></label>
+            <label class="inline">ერთდროულად <input id="workers" type="number" min="1" max="4" value="3"> მოთხოვნა <span class="hint">1–4; მეტი = უფრო სწრაფი</span></label>
             <label><input id="in-stock" type="checkbox"> მხოლოდ მარაგში მყოფი პროდუქტები</label>
             <label><input id="photos" type="checkbox" checked> ფოტოებით <span class="hint">(მოხსნა ფაილს ძალიან ამცირებს — მაშინ ფოტოებს საიტი თვითონ სცდის)</span></label>
         </fieldset>
