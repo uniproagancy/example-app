@@ -100,7 +100,7 @@ class PaymentMethodResource extends Resource
                     ])
                     ->default(BogInstallment::STANDARD)
                     ->visible(fn (Get $get): bool => $get('driver') === 'bog-installment'),
-                Grid::make(2)
+                Grid::make(3)
                     ->schema([
                         TextInput::make('min_total')
                             ->label(__('admin.payment_methods.min_total'))
@@ -113,6 +113,16 @@ class PaymentMethodResource extends Resource
                             ->minValue(0)
                             ->gt('min_total')
                             ->suffix('₾'),
+                        TextInput::make('fee_percent')
+                            ->label(__('admin.payment_methods.fee_percent'))
+                            ->helperText(__('admin.payment_methods.fee_percent_help'))
+                            ->numeric()
+                            ->minValue(0)
+                            ->maxValue(100)
+                            ->default(0)
+                            ->required()
+                            ->suffix('%')
+                            ->visible(fn (Get $get): bool => filled($get('driver'))),
                     ])
                     ->columnSpanFull(),
                 Toggle::make('is_active')
@@ -158,6 +168,11 @@ class PaymentMethodResource extends Resource
                 TextColumn::make('min_total')
                     ->label(__('admin.payment_methods.limits'))
                     ->state(fn (PaymentMethod $record): string => static::limits($record)),
+                TextColumn::make('fee_percent')
+                    ->label(__('admin.payment_methods.fee_short'))
+                    ->state(fn (PaymentMethod $record): string => $record->feeLabel() !== null ? '+'.$record->feeLabel().'%' : '—')
+                    ->badge()
+                    ->color(fn (PaymentMethod $record): string => $record->feeLabel() !== null ? 'warning' : 'gray'),
                 ToggleColumn::make('on_quick_order')
                     ->label(__('admin.payment_methods.on_quick_order_short')),
                 ToggleColumn::make('is_active')

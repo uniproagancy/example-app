@@ -318,6 +318,52 @@ class PaymentFlowTest extends TestCase
         $this->assertTrue($order->fresh()->isPaid());
     }
 
+    public function test_a_payment_fee_set_in_the_admin_is_shown_and_charged(): void
+    {
+        $this->configureBog();
+        $this->fakeBog();
+        $this->actingAs(User::factory()->admin()->create());
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $card = PaymentMethod::query()->where('code', 'card')->sole();
+        $cash = PaymentMethod::query()->where('code', 'cash')->sole();
+
+        Livewire::test(ManagePaymentMethods::class)
+            ->callTableAction('edit', $card, ['fee_percent' => 2.5])
+            ->assertHasNoTableActionErrors();
+
+        $cash->update(['fee_percent' => 10]);
+
+        $this->assertSame('2.50', $card->fresh()->fee_percent);
+        $this->assertSame(0.0, $cash->fresh()->feeRate());
+
+        $speaker = Product::query()->where('sku', 'jbl')->sole();
+        session(['cart' => [(string) $speaker->id => 1]]);
+
+        $checkout = Livewire::test('pages::checkout')
+            ->set('firstName', 'ნინო')
+            ->set('lastName', 'ბერიძე')
+            ->set('phone', '+995 555 12 34 56')
+            ->set('email', 'nino@mail.ge')
+            ->set('address', 'ჭავჭავაძის 21')
+            ->assertSee('+2.5%')
+            ->call('choose', 'payment', 'card')
+            ->assertSee(__('checkout.payment_fee', ['percent' => '2.5']));
+
+        $base = (float) $checkout->get('totals')['total'];
+
+        $checkout->call('placeOrder')->assertHasNoErrors();
+
+        $order = Order::query()->sole();
+        $transaction = $order->transactions()->sole();
+
+        $this->assertSame($base, (float) $order->total);
+        $this->assertSame(round($base * 1.025, 2), (float) $transaction->amount);
+        $this->assertSame((int) round(round($base * 1.025, 2) * 100), $transaction->request['amount']);
+
+        $this->assertSame(1000.0, $this->order('cash')->amountToPay());
+    }
+
     public function test_admin_sets_payment_status_asks_the_bank_and_manages_methods(): void
     {
         $this->configureBog();

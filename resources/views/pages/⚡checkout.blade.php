@@ -387,6 +387,8 @@ new class extends Component
 
 @php
     $chosenMethod = $this->selectedMethod();
+    $toPay = $chosenMethod ? $chosenMethod->withFee((float) $this->totals['total']) : (float) $this->totals['total'];
+    $paymentFee = round($toPay - (float) $this->totals['total'], 2);
     $field = 'h-[50px] w-full min-w-0 rounded-[14px] border-[1.5px] bg-white px-4 text-[15px] font-medium text-navy outline-none transition-colors focus:border-brand';
     $card = 'rounded-3xl border border-line bg-white p-5 sm:px-[34px] sm:py-[30px]';
     $radio = fn (bool $on) => $on ? 'border-brand bg-[#F6F9FF]' : 'border-line bg-white hover:border-brand';
@@ -480,7 +482,7 @@ new class extends Component
                                         <span class="size-2.5 rounded-full bg-brand {{ $payment === $method->code ? '' : 'opacity-0' }}"></span>
                                     </span>
                                     <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                                        <span class="text-sm font-extrabold">{{ $method->name }}</span>
+                                        <span class="text-sm font-extrabold">{{ $method->name }}@if ($method->feeLabel())<span class="ml-1.5 rounded-full bg-[#FFF4E5] px-2 py-0.5 text-[11px] font-bold text-[#B25E09]">+{{ $method->feeLabel() }}%</span>@endif</span>
                                         @if ($method->note)
                                             <span class="text-xs text-muted">{{ $method->note }}</span>
                                         @endif
@@ -565,9 +567,12 @@ new class extends Component
                             @if ($this->totals['shipping'] > 0)
                                 <div class="flex justify-between text-muted"><span>{{ __('checkout.shipping') }}</span><span class="font-display font-bold text-navy">{{ Catalog::money($this->totals['shipping']) }}</span></div>
                             @endif
+                            @if ($paymentFee > 0)
+                                <div class="flex justify-between text-muted"><span>{{ __('checkout.payment_fee', ['percent' => $chosenMethod->feeLabel()]) }}</span><span class="font-display font-bold text-navy">{{ Catalog::money($paymentFee) }}</span></div>
+                            @endif
                             <div class="flex items-baseline justify-between border-t border-line pt-3.5">
                                 <span class="font-extrabold">{{ __('checkout.total') }}</span>
-                                <span class="font-display text-[28px] font-extrabold tracking-[-0.8px]">{{ Catalog::money($this->totals['total']) }}</span>
+                                <span class="font-display text-[28px] font-extrabold tracking-[-0.8px]">{{ Catalog::money($toPay) }}</span>
                             </div>
                         </div>
 
@@ -581,7 +586,7 @@ new class extends Component
                             @if ($chosenMethod?->isPayableOnline() && str_contains((string) $chosenMethod->driver, 'installment'))
                                 {{ __('checkout.apply_installment') }}
                             @elseif ($chosenMethod?->isPayableOnline())
-                                {{ __('checkout.pay', ['amount' => Catalog::money($this->totals['total'])]) }}
+                                {{ __('checkout.pay', ['amount' => Catalog::money($toPay)]) }}
                             @else
                                 {{ __('checkout.confirm') }}
                             @endif

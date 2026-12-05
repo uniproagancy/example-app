@@ -27,11 +27,9 @@ class BogInstallment implements PaymentDriver
             && filled(config('bog.sdk_client_id'));
     }
 
-    public static function amountFor(Order $order, string $type): float
+    public static function amountFor(Order $order): float
     {
-        $fee = $type === self::STANDARD ? (float) config('bog.installment.handling_fee', 0.05) : 0.0;
-
-        return round((float) $order->total * (1 + $fee), 2);
+        return $order->amountToPay();
     }
 
     public function start(Order $order, array $options = []): PaymentTransaction
@@ -43,8 +41,8 @@ class BogInstallment implements PaymentDriver
             throw new RuntimeException("Implausible instalment term: {$months} months.");
         }
 
-        $fee = $type === self::STANDARD ? (float) config('bog.installment.handling_fee', 0.05) : 0.0;
-        $amount = static::amountFor($order, $type);
+        $fee = $order->paymentFeeRate();
+        $amount = static::amountFor($order);
         $payload = $this->payload($order, $months, $type, $fee, $amount);
 
         $response = Http::withToken($this->token())

@@ -146,7 +146,10 @@ new class extends Component
                 <div class="flex justify-between text-[#14804A]"><span>{{ __('payments.order.discount') }}</span><span class="font-bold">−{{ Catalog::money($order->discount) }}</span></div>
             @endif
             <div class="flex justify-between text-muted"><span>{{ __('payments.order.shipping') }}</span><span class="font-bold text-navy">{{ (float) $order->shipping > 0 ? Catalog::money($order->shipping) : __('payments.order.free') }}</span></div>
-            <div class="flex items-baseline justify-between pt-1"><span class="font-extrabold">{{ __('payments.order.total') }}</span><span class="font-display text-[26px] font-extrabold">{{ Catalog::money($order->total) }}</span></div>
+            @if ($order->amountToPay() > (float) $order->total)
+                <div class="flex justify-between text-muted"><span>{{ __('checkout.payment_fee', ['percent' => $order->paymentMethod->feeLabel()]) }}</span><span class="font-bold text-navy">{{ Catalog::money($order->amountToPay() - (float) $order->total) }}</span></div>
+            @endif
+            <div class="flex items-baseline justify-between pt-1"><span class="font-extrabold">{{ __('payments.order.total') }}</span><span class="font-display text-[26px] font-extrabold">{{ Catalog::money($order->amountToPay()) }}</span></div>
         </div>
 
         @if ($order->isPaid())
@@ -158,7 +161,7 @@ new class extends Component
         @if (! $order->isPaid() && $online && $order->status !== 'cancelled')
             <div class="flex flex-col gap-2">
                 <button type="button" wire:click="pay" wire:loading.attr="disabled" wire:target="pay" class="flex h-[56px] items-center justify-center gap-2.5 rounded-2xl bg-brand text-[15px] font-extrabold text-white hover:bg-brand-dark disabled:opacity-60">
-                    {{ str_contains((string) $method->driver, 'installment') ? __('payments.order.apply') : __('payments.order.pay_now', ['amount' => Catalog::money($order->total)]) }}
+                    {{ str_contains((string) $method->driver, 'installment') ? __('payments.order.apply') : __('payments.order.pay_now', ['amount' => Catalog::money($order->amountToPay())]) }}
                 </button>
                 <span class="text-center text-xs text-muted">{{ __('payments.order.pay_hint') }}</span>
             </div>

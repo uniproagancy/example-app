@@ -35,7 +35,7 @@ class BankHandoff
             return [
                 'type' => 'calculator',
                 'bnpl' => $type === BogInstallment::ZERO,
-                'amount' => BogInstallment::amountFor($order, $type),
+                'amount' => BogInstallment::amountFor($order),
                 'url' => URL::temporarySignedRoute('payment.bog.installment', now()->addHours(6), ['number' => $order->number]),
             ];
         }

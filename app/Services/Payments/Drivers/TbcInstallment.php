@@ -26,7 +26,7 @@ class TbcInstallment implements PaymentDriver
 
     public function start(Order $order, array $options = []): PaymentTransaction
     {
-        $fee = (float) config('tbc.installment.handling_fee', 0.05);
+        $fee = $order->paymentFeeRate();
 
         $products = array_map(fn (array $line) => [
             'name' => mb_substr($line['item']->name, 0, 100),

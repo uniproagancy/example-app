@@ -281,6 +281,16 @@ class Order extends Model
         ]);
     }
 
+    public function paymentFeeRate(): float
+    {
+        return $this->paymentMethod?->feeRate() ?? 0.0;
+    }
+
+    public function amountToPay(): float
+    {
+        return $this->paymentMethod?->withFee((float) $this->total) ?? (float) $this->total;
+    }
+
     public function totalsFor(array $lines, float $shipping): array
     {
         $subtotal = round((float) collect($lines)->sum(fn (array $line) => (float) $line['price'] * (int) $line['quantity']), 2);

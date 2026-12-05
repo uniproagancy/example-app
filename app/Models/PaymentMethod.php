@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
-#[Fillable(['code', 'driver', 'installment_type', 'logo', 'is_active', 'is_online', 'on_quick_order', 'min_total', 'max_total', 'sort_order'])]
+#[Fillable(['code', 'driver', 'installment_type', 'logo', 'is_active', 'is_online', 'on_quick_order', 'min_total', 'max_total', 'fee_percent', 'sort_order'])]
 class PaymentMethod extends Model
 {
     use HasTranslations;
@@ -34,6 +34,7 @@ class PaymentMethod extends Model
             'on_quick_order' => 'boolean',
             'min_total' => 'decimal:2',
             'max_total' => 'decimal:2',
+            'fee_percent' => 'decimal:2',
             'sort_order' => 'integer',
         ];
     }
@@ -72,6 +73,27 @@ class PaymentMethod extends Model
     {
         return ($this->min_total === null || $total >= (float) $this->min_total)
             && ($this->max_total === null || $total <= (float) $this->max_total);
+    }
+
+    public function feeRate(): float
+    {
+        if (! $this->is_online || blank($this->driver)) {
+            return 0.0;
+        }
+
+        return max(0, (float) $this->fee_percent) / 100;
+    }
+
+    public function feeLabel(): ?string
+    {
+        $rate = $this->feeRate();
+
+        return $rate > 0 ? rtrim(rtrim(number_format($rate * 100, 2, '.', ''), '0'), '.') : null;
+    }
+
+    public function withFee(float $amount): float
+    {
+        return round($amount * (1 + $this->feeRate()), 2);
     }
 
     public function canRun(): bool

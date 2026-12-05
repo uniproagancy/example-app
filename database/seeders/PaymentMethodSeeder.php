@@ -8,6 +8,12 @@ use Illuminate\Database\Seeder;
 
 class PaymentMethodSeeder extends Seeder
 {
+    public const FEES = [
+        'bog_installment' => 5,
+        'tbc_installment' => 5,
+        'credo_installment' => 10,
+    ];
+
     public function run(): void
     {
         $methods = [
@@ -46,6 +52,7 @@ class PaymentMethodSeeder extends Seeder
                 'is_online' => $driver !== null,
                 'on_quick_order' => true,
                 'min_total' => $minimum,
+                'fee_percent' => self::FEES[$code] ?? 0,
                 'sort_order' => $index + 1,
             ]);
 

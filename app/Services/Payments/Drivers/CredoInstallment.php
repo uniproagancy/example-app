@@ -67,11 +67,6 @@ class CredoInstallment implements PaymentDriver
         return (string) config($this->configKey().'.status_url');
     }
 
-    protected function fee(): float
-    {
-        return (float) config($this->configKey().'.fee', 0.10);
-    }
-
     protected function secret(): string
     {
         return (string) config($this->configKey().'.secret');
@@ -194,7 +189,7 @@ class CredoInstallment implements PaymentDriver
 
     public function payload(Order $order): array
     {
-        $fee = $this->fee();
+        $fee = $order->paymentFeeRate();
 
         $products = array_map(fn (array $line) => [
             'id' => (string) $line['item']->product_id,
@@ -226,6 +221,6 @@ class CredoInstallment implements PaymentDriver
 
     public function total(Order $order): float
     {
-        return round((float) $order->total * (1 + $this->fee()), 2);
+        return $order->amountToPay();
     }
 }
