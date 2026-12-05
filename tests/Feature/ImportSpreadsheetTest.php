@@ -7,11 +7,14 @@ use App\Jobs\ImportProductJob;
 use App\Models\Supplier;
 use App\Models\SupplierStock;
 use App\Models\User;
+use App\Services\Import\SourceUnavailable;
 use App\Services\Import\SupplierActions;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Sleep;
 use Livewire\Livewire;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -109,6 +112,68 @@ class ImportSpreadsheetTest extends TestCase
             ->assertActionNotMounted('load');
 
         $this->assertSame(0, SupplierStock::query()->count());
+    }
+
+    protected function kontaktPage(string $name, bool $inStock): string
+    {
+        return '<html><script type="application/ld+json">'.json_encode([
+            '@type' => 'Product',
+            'sku' => 'K-'.$name,
+            'name' => $name,
+            'brand' => ['name' => 'Tefal'],
+            'offers' => ['availability' => 'https://schema.org/'.($inStock ? 'InStock' : 'OutOfStock'), 'price' => '99.00'],
+        ]).'</script></html>';
+    }
+
+    public function test_every_kontakt_row_says_whether_it_was_saved_and_why_not(): void
+    {
+        Queue::fake();
+        Sleep::fake();
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://kontakt.ge/kettle' => Http::response($this->kontaktPage('Kettle', true)),
+            'https://kontakt.ge/toaster' => Http::response($this->kontaktPage('Toaster', false)),
+            'https://kontakt.ge/gone' => Http::response('', 404),
+            'https://kontakt.ge/busy' => Http::response('', 503),
+        ]);
+
+        $file = $this->csv('kontakt.csv', "url,stock,cost,sale\nhttps://kontakt.ge/kettle,3,100,\nhttps://kontakt.ge/toaster,2,100,\nhttps://kontakt.ge/gone,1,100,\nhttps://kontakt.ge/busy,1,100,\nhttps://kontakt.ge/empty,0,100,\n");
+
+        Livewire::withQueryParams(['supplier' => 'kontakt'])->test(ImportSpreadsheet::class)
+            ->set('data.file', [$file])
+            ->callAction('load')
+            ->assertSet('result.read', 5)
+            ->callAction('queue');
+
+        $kontakt = Supplier::query()->where('code', 'kontakt')->sole();
+        $outcome = fn (string $path) => SupplierStock::query()->where('supplier_id', $kontakt->id)->where('external_id', 'https://kontakt.ge/'.$path)->value('outcome');
+
+        $this->assertNull($outcome('kettle'));
+        $this->assertSame(SupplierStock::SHEET_EMPTY, $outcome('empty'));
+
+        foreach (Queue::pushed(ImportProductJob::class) as $job) {
+            try {
+                app()->call([$job, 'handle']);
+            } catch (SourceUnavailable $e) {
+                $this->assertSame('https://kontakt.ge/busy', $job->externalId);
+                $job->failed($e);
+            }
+        }
+
+        $this->assertSame(SupplierStock::SAVED, $outcome('kettle'));
+        $this->assertSame('stock', $outcome('toaster'));
+        $this->assertSame(SupplierStock::UNAVAILABLE, $outcome('gone'));
+        $this->assertSame(SupplierStock::UNAVAILABLE, $outcome('busy'));
+        $this->assertSame('Kettle', $kontakt->offers()->sole()->product->kaTranslation->name);
+
+        Livewire::withQueryParams(['supplier' => 'kontakt'])->test(ImportSpreadsheet::class)
+            ->assertSee(__('admin.excel.outcomes'))
+            ->assertSee(__('admin.excel.outcome.saved'))
+            ->assertSee(__('admin.excel.outcome.stock'))
+            ->assertSee(__('admin.excel.outcome.sheet_empty'))
+            ->assertSee('https://kontakt.ge/toaster')
+            ->assertSee('https://kontakt.ge/busy')
+            ->assertDontSee('https://kontakt.ge/kettle');
     }
 
     public function test_partial_file_queues_only_its_own_rows_and_switches_the_supplier_on(): void

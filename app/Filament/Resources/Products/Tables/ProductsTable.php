@@ -119,6 +119,28 @@ class ProductsTable
                     ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn (Builder $query, $supplierId) => $query->whereHas('offers', fn (Builder $offers) => $offers->where('supplier_id', $supplierId)))),
                 TernaryFilter::make('is_active')
                     ->label(__('admin.common.is_active')),
+                Filter::make('price')
+                    ->schema([
+                        Grid::make(2)->schema([
+                            TextInput::make('from')
+                                ->label(__('admin.products.price_from'))
+                                ->numeric()
+                                ->minValue(0)
+                                ->suffix('₾'),
+                            TextInput::make('to')
+                                ->label(__('admin.products.price_to'))
+                                ->numeric()
+                                ->minValue(0)
+                                ->suffix('₾'),
+                        ]),
+                    ])
+                    ->query(fn (Builder $query, array $data) => $query
+                        ->when(is_numeric($data['from'] ?? null), fn (Builder $query) => $query->where('price', '>=', (float) $data['from']))
+                        ->when(is_numeric($data['to'] ?? null), fn (Builder $query) => $query->where('price', '<=', (float) $data['to'])))
+                    ->indicateUsing(fn (array $data): array => array_values(array_filter([
+                        is_numeric($data['from'] ?? null) ? __('admin.products.price_from_indicator', ['amount' => $data['from']]) : null,
+                        is_numeric($data['to'] ?? null) ? __('admin.products.price_to_indicator', ['amount' => $data['to']]) : null,
+                    ]))),
                 Filter::make('on_sale')
                     ->label(__('admin.products.on_sale'))
                     ->query(fn (Builder $query) => $query->whereNotNull('old_price')),

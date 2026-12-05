@@ -3,11 +3,13 @@
 namespace App\Jobs;
 
 use App\Models\Supplier;
+use App\Models\SupplierStock;
 use App\Services\Import\Drivers\Alta\AltaDriver;
 use App\Services\Import\Drivers\Alta\AltaImageCache;
 use App\Services\Import\Drivers\Alta\AltaUnavailable;
 use App\Services\Import\ImportManager;
 use App\Services\Import\ProductImporter;
+use App\Services\Import\SourceUnavailable;
 use App\Support\Redact;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -66,8 +68,7 @@ class ImportProductJob implements ShouldQueue
 
         try {
             $payload = $manager->driver($supplier)->fetch($this->externalId);
-        } catch (AltaUnavailable $e) {
-
+        } catch (AltaUnavailable|SourceUnavailable $e) {
             throw $e;
         } catch (\Throwable $e) {
 
@@ -77,20 +78,25 @@ class ImportProductJob implements ShouldQueue
                 'error' => Redact::secrets($e->getMessage()),
             ]);
 
+            SupplierStock::mark($supplier->id, $this->externalId, SupplierStock::FAILED);
+
             return;
         }
 
         if (! $payload) {
-
-            Log::channel('import')->debug('nothing to import', [
+            Log::channel('import')->info('nothing to import', [
                 'supplier' => $supplier->code,
                 'external' => $this->externalId,
             ]);
+
+            SupplierStock::mark($supplier->id, $this->externalId, SupplierStock::UNAVAILABLE);
 
             return;
         }
 
         $product = $importer->import($supplier, $payload);
+
+        SupplierStock::mark($supplier->id, $this->externalId, $product ? SupplierStock::SAVED : ($importer->refusal ?? SupplierStock::FAILED));
 
         if ($product && $sourceHash && is_file($sourcePath) && hash_file('sha256', $sourcePath) === $sourceHash) {
             if (! AltaImageCache::verifyProduct($product, $payload->images, dirname($sourcePath), prune: true)) {
@@ -108,6 +114,8 @@ class ImportProductJob implements ShouldQueue
 
     public function failed(?\Throwable $e): void
     {
+        SupplierStock::mark($this->supplierId, $this->externalId, SupplierStock::UNAVAILABLE);
+
         $payload = $this->job?->payload() ?? [];
         $until = $payload['retryUntil'] ?? null;
 

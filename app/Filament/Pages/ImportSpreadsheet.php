@@ -267,6 +267,42 @@ class ImportSpreadsheet extends Page
                         ->visible(fn (): bool => ($this->result['read'] ?? 0) > 0)
                         ->actions([$this->queueAction()]),
                 ]),
+            Section::make(__('admin.excel.outcomes'))
+                ->icon(Heroicon::OutlinedClipboardDocumentCheck)
+                ->description(__('admin.excel.outcomes_help'))
+                ->visible(fn (): bool => $this->outcomes() !== [])
+                ->headerActions([
+                    Action::make('refreshOutcomes')
+                        ->label(__('admin.excel.refresh'))
+                        ->icon(Heroicon::OutlinedArrowPath)
+                        ->color('gray')
+                        ->action(fn () => null),
+                ])
+                ->schema([
+                    RepeatableEntry::make('outcome_counts')
+                        ->hiddenLabel()
+                        ->state(fn (): array => $this->outcomes())
+                        ->table([
+                            TableColumn::make(__('admin.excel.outcome_reason')),
+                            TableColumn::make(__('admin.excel.outcome_count')),
+                        ])
+                        ->schema([
+                            TextEntry::make('label'),
+                            TextEntry::make('count')->weight('bold'),
+                        ]),
+                    RepeatableEntry::make('skipped_rows')
+                        ->label(__('admin.excel.skipped_rows'))
+                        ->visible(fn (): bool => $this->skippedRows() !== [])
+                        ->state(fn (): array => $this->skippedRows())
+                        ->table([
+                            TableColumn::make(__('admin.excel.skipped_row')),
+                            TableColumn::make(__('admin.excel.outcome_reason')),
+                        ])
+                        ->schema([
+                            TextEntry::make('row')->limit(90)->copyable(),
+                            TextEntry::make('reason'),
+                        ]),
+                ]),
         ]);
     }
 
@@ -528,6 +564,71 @@ class ImportSpreadsheet extends Page
                 'last' => $row?->last_synced ? Carbon::parse($row->last_synced)->diffForHumans() : null,
             ];
         })();
+    }
+
+    public const SKIPPED_SHOWN = 300;
+
+    protected function outcomes(): array
+    {
+        $supplier = $this->supplier();
+
+        if (! $supplier) {
+            return [];
+        }
+
+        $counts = SupplierStock::query()
+            ->where('supplier_id', $supplier->id)
+            ->where(fn ($query) => $query
+                ->where(fn ($query) => $query->whereNull('outcome')->where('quantity', '>', 0))
+                ->orWhere('outcome', '!=', SupplierStock::GONE))
+            ->selectRaw('outcome, count(*) as total')
+            ->groupBy('outcome')
+            ->get()
+            ->mapWithKeys(fn (SupplierStock $row) => [$row->outcome ?? SupplierStock::PENDING => (int) $row->getAttribute('total')]);
+
+        if ($counts->except(SupplierStock::PENDING)->isEmpty()) {
+            return [];
+        }
+
+        return $counts
+            ->sortBy(fn (int $total, string $outcome) => match ($outcome) {
+                SupplierStock::SAVED => 0,
+                SupplierStock::PENDING => 1,
+                default => 2,
+            })
+            ->map(fn (int $total, string $outcome) => ['label' => self::outcomeLabel($outcome), 'count' => number_format($total)])
+            ->values()
+            ->all();
+    }
+
+    protected function skippedRows(): array
+    {
+        $supplier = $this->supplier();
+
+        if (! $supplier) {
+            return [];
+        }
+
+        return SupplierStock::query()
+            ->where('supplier_id', $supplier->id)
+            ->whereNotNull('outcome')
+            ->whereNotIn('outcome', [SupplierStock::SAVED, SupplierStock::GONE, SupplierStock::SHEET_EMPTY])
+            ->orderBy('outcome')
+            ->orderBy('id')
+            ->limit(self::SKIPPED_SHOWN)
+            ->get()
+            ->map(fn (SupplierStock $row) => [
+                'row' => $row->data['url'] ?? $row->data['name'] ?? $row->external_id,
+                'reason' => self::outcomeLabel($row->outcome),
+            ])
+            ->all();
+    }
+
+    protected static function outcomeLabel(string $outcome): string
+    {
+        $key = 'admin.excel.outcome.'.$outcome;
+
+        return __($key) === $key ? __('admin.excel.outcome.failed') : __($key);
     }
 
     protected function otherSupplierNamed(Supplier $chosen, string $fileName): ?string

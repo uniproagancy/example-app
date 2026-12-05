@@ -39,6 +39,7 @@ class ImportManager
         $wanted = $only === null ? null : array_flip(array_map('strval', $only));
         $queued = 0;
         $pending = [];
+        $queuedIds = [];
 
         foreach ($ids as $externalId) {
             if (isset($empty[(string) $externalId])) {
@@ -50,6 +51,7 @@ class ImportManager
             }
 
             $pending[] = new ImportProductJob($supplier->id, (string) $externalId);
+            $queuedIds[] = (string) $externalId;
             $queued++;
 
             if (count($pending) >= self::PUSH_AT) {
@@ -59,6 +61,10 @@ class ImportManager
         }
 
         $this->push($supplier, $pending);
+
+        if ($queuedIds) {
+            SupplierStock::mark($supplier->id, $queuedIds, null);
+        }
 
         $supplier->newQuery()->whereKey($supplier->getKey())->update(['last_run_at' => now()]);
 
@@ -85,6 +91,11 @@ class ImportManager
         if ($empty->isEmpty()) {
             return [];
         }
+
+        SupplierStock::where('supplier_id', $supplier->id)
+            ->where('quantity', '<=', 0)
+            ->where(fn ($query) => $query->whereNull('outcome')->orWhere('outcome', '!=', SupplierStock::GONE))
+            ->update(['outcome' => SupplierStock::SHEET_EMPTY, 'outcome_at' => now()]);
 
         $settled = 0;
 

@@ -6,9 +6,9 @@ use App\Models\ProductOffer;
 use App\Models\Supplier;
 use App\Models\SupplierStock;
 use App\Services\Import\ProductPayload;
+use App\Services\Import\SourceUnavailable;
 use App\Services\Import\SupplierDriver;
 use App\Support\Figure;
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Log;
 
 class KontaktDriver implements SupplierDriver
@@ -47,8 +47,8 @@ class KontaktDriver implements SupplierDriver
 
         try {
             $page = $this->client->page($url);
-        } catch (ConnectionException $e) {
-            $page = null;
+        } catch (SourceUnavailable $e) {
+            return $this->fromSheetAlone($externalId, $row, $data) ?? throw $e;
         }
 
         if ($page && $page['name']) {

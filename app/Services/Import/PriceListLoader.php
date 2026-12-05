@@ -53,6 +53,8 @@ class PriceListLoader
                 'quantity' => $entry['quantity'],
                 'cost_price' => $entry['cost_price'],
                 'data' => json_encode($entry['data'], JSON_UNESCAPED_UNICODE),
+                'outcome' => null,
+                'outcome_at' => null,
                 'synced_at' => $now,
                 'created_at' => $now,
                 'updated_at' => $now,
@@ -75,7 +77,7 @@ class PriceListLoader
             SupplierStock::upsert(
                 $chunk,
                 ['supplier_id', 'external_id'],
-                ['quantity', 'cost_price', 'data', 'synced_at', 'updated_at'],
+                ['quantity', 'cost_price', 'data', 'outcome', 'outcome_at', 'synced_at', 'updated_at'],
             );
         }
 
@@ -85,7 +87,7 @@ class PriceListLoader
             ? SupplierStock::where('supplier_id', $supplier->id)
                 ->whereNotIn('external_id', $codes)
                 ->where('quantity', '>', 0)
-                ->update(['quantity' => 0, 'synced_at' => $now])
+                ->update(['quantity' => 0, 'outcome' => SupplierStock::GONE, 'outcome_at' => $now, 'synced_at' => $now])
             : 0;
 
         return [

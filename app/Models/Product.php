@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Storage;
 
-#[Fillable(['category_id', 'brand_id', 'sku', 'supplier_sku', 'price', 'old_price', 'cost_price', 'price_lock', 'taxonomy_lock', 'stock', 'weight', 'warranty_months', 'variant_group', 'is_active', 'is_new', 'is_preorder', 'release_date', 'position', 'priority', 'synced_at'])]
+#[Fillable(['category_id', 'brand_id', 'sku', 'supplier_sku', 'price', 'old_price', 'cost_price', 'price_lock', 'taxonomy_lock', 'stock', 'weight', 'warranty_months', 'variant_group', 'is_active', 'hidden_by', 'is_new', 'is_preorder', 'release_date', 'position', 'priority', 'synced_at'])]
 class Product extends Model
 {
     use HasTranslations;
@@ -47,6 +47,11 @@ class Product extends Model
 
     protected static function booted(): void
     {
+        static::saving(function (Product $product) {
+            if ($product->is_active && $product->hidden_by !== null) {
+                $product->hidden_by = null;
+            }
+        });
         static::saved(fn () => Catalog::flush());
         static::deleted(fn () => Catalog::flush());
         static::forceDeleted(fn (Product $product) => Storage::disk('public')->deleteDirectory("products/{$product->id}"));

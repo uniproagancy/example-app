@@ -176,6 +176,24 @@ class AdminPanelTest extends TestCase
         $this->assertModelExists($parent);
     }
 
+    public function test_products_are_filtered_by_price_range(): void
+    {
+        $this->actingAs($this->admin);
+
+        $cheap = Product::query()->orderBy('price')->firstOrFail();
+        $dear = Product::query()->orderByDesc('price')->firstOrFail();
+        $from = (float) $cheap->price + 0.01;
+        $to = (float) $dear->price - 0.01;
+
+        Livewire::test(ListProducts::class)
+            ->filterTable('price', ['from' => $from, 'to' => $to])
+            ->assertCanNotSeeTableRecords([$cheap, $dear])
+            ->assertSee(__('admin.products.price_from_indicator', ['amount' => $from]))
+            ->filterTable('price', ['from' => $dear->price])
+            ->assertCanSeeTableRecords([$dear])
+            ->assertCanNotSeeTableRecords([$cheap]);
+    }
+
     public function test_products_go_to_the_trash_and_the_checkbox_deletes_them_for_good(): void
     {
         $this->actingAs($this->admin);

@@ -2,7 +2,10 @@
 
 namespace App\Services\Import\Drivers\Kontakt;
 
+use App\Services\Import\SourceUnavailable;
 use App\Support\Figure;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
 class KontaktClient
@@ -189,7 +192,26 @@ class KontaktClient
 
     protected function get(string $url): ?string
     {
-        $response = Http::timeout($this->config['timeout'] ?? config('import.request_timeout'))
+        try {
+            $response = $this->request($url);
+        } catch (ConnectionException $e) {
+            throw new SourceUnavailable('kontakt did not answer: '.$e->getMessage());
+        }
+
+        if ($response->successful()) {
+            return $response->body();
+        }
+
+        if (in_array($response->status(), [404, 410], true)) {
+            return null;
+        }
+
+        throw new SourceUnavailable('kontakt answered '.$response->status(), $response->status());
+    }
+
+    protected function request(string $url): Response
+    {
+        return Http::timeout($this->config['timeout'] ?? config('import.request_timeout'))
             ->connectTimeout(15)
             ->retry(2, 1500, throw: false)
             ->withOptions(['force_ip_resolve' => 'v4'])
@@ -198,8 +220,6 @@ class KontaktClient
                 'Accept-Language' => 'ka',
             ])
             ->get($url);
-
-        return $response->successful() ? $response->body() : null;
     }
 
     protected function clean(string $value): string
