@@ -13,10 +13,11 @@ use App\Services\Import\SourceUnavailable;
 use App\Support\Redact;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Queue\Middleware\RateLimited;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Sleep;
 
 class ImportProductJob implements ShouldQueue
 {
@@ -42,7 +43,23 @@ class ImportProductJob implements ShouldQueue
 
     public function middleware(): array
     {
-        return [new RateLimited('import')];
+        return [function (self $job, \Closure $next): mixed {
+            $job->waitForTurn();
+
+            return $next($job);
+        }];
+    }
+
+    public function waitForTurn(): void
+    {
+        $limit = RateLimiter::limiter('import')($this);
+        $key = 'import-turn:'.$limit->key;
+
+        while (RateLimiter::tooManyAttempts($key, $limit->maxAttempts)) {
+            Sleep::for(max(1, RateLimiter::availableIn($key)))->seconds();
+        }
+
+        RateLimiter::hit($key, $limit->decaySeconds);
     }
 
     public function handle(ImportManager $manager, ProductImporter $importer): void
