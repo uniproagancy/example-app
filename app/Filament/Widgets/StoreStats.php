@@ -4,11 +4,9 @@ namespace App\Filament\Widgets;
 
 use App\Filament\Resources\ContactMessages\ContactMessageResource;
 use App\Filament\Resources\Orders\OrderResource;
-use App\Filament\Resources\Products\ProductResource;
 use App\Filament\Support\Operators;
 use App\Models\ContactMessage;
 use App\Models\Order;
-use App\Models\Product;
 use App\Support\Catalog;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget;
@@ -20,8 +18,6 @@ class StoreStats extends StatsOverviewWidget
     {
         return ! Operators::active();
     }
-
-    public const LOW_STOCK = 3;
 
     protected static ?int $sort = 1;
 
@@ -54,11 +50,6 @@ class StoreStats extends StatsOverviewWidget
             Stat::make(__('admin.dashboard.open_messages'), ContactMessage::query()->whereNull('handled_at')->count())
                 ->icon(Heroicon::OutlinedChatBubbleLeftRight)
                 ->url(ContactMessageResource::getUrl()),
-            Stat::make(__('admin.dashboard.low_stock'), Product::query()->where('is_active', true)->where('stock', '<=', self::LOW_STOCK)->count())
-                ->description(__('admin.dashboard.low_stock_help'))
-                ->icon(Heroicon::OutlinedExclamationTriangle)
-                ->color('danger')
-                ->url(ProductResource::getUrl()),
         ];
     }
 }

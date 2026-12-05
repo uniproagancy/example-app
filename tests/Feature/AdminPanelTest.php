@@ -69,7 +69,7 @@ class AdminPanelTest extends TestCase
 
         Livewire::test(StoreStats::class)
             ->assertSee(__('admin.dashboard.orders_today', [], 'ka'))
-            ->assertSee(__('admin.dashboard.low_stock', [], 'ka'));
+            ->assertDontSee('მარაგი ამოწურვის პირასაა');
 
         Livewire::test(LatestOrders::class)->assertSee(__('admin.dashboard.latest_orders', [], 'ka'));
     }
