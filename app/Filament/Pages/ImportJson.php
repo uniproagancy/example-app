@@ -10,6 +10,8 @@ use App\Models\Supplier;
 use App\Services\Import\Drivers\Alta\AltaJson;
 use App\Services\Import\Drivers\Alta\AltaJsonAssets;
 use App\Services\Import\Drivers\Alta\AltaPaste;
+use App\Services\Import\Drivers\Gldg\GldgDriver;
+use App\Services\Import\Drivers\Gldg\GldgJson;
 use App\Services\Import\Drivers\Zoommer\ZoommerDriver;
 use App\Services\Import\Drivers\Zoommer\ZoommerJson;
 use App\Services\Import\ImageDownloader;
@@ -459,7 +461,7 @@ class ImportJson extends Page
             ->send();
     }
 
-    protected function saveOne(ProductImporter $importer, Supplier $supplier, AltaJson|ZoommerJson $reader, AltaJsonAssets $assets, string $answer, int $number, bool $alone): void
+    protected function saveOne(ProductImporter $importer, Supplier $supplier, AltaJson|GldgJson|ZoommerJson $reader, AltaJsonAssets $assets, string $answer, int $number, bool $alone): void
     {
         $read = $this->read($reader, $answer);
 
@@ -538,16 +540,24 @@ class ImportJson extends Page
             ->action(fn () => $this->js($this->continueScript()));
     }
 
-    protected function reader(Supplier $supplier): AltaJson|ZoommerJson
+    protected function reader(Supplier $supplier): AltaJson|GldgJson|ZoommerJson
     {
-        return $supplier->driver === ZoommerDriver::class ? new ZoommerJson($supplier) : new AltaJson($supplier);
+        return match ($supplier->driver) {
+            ZoommerDriver::class => new ZoommerJson($supplier),
+            GldgDriver::class => new GldgJson($supplier),
+            default => new AltaJson($supplier),
+        };
     }
 
-    protected function read(AltaJson|ZoommerJson $reader, string $answer): array
+    protected function read(AltaJson|GldgJson|ZoommerJson $reader, string $answer): array
     {
         $read = $reader->read($answer);
         $read['assets'] = null;
         $read['given'] = null;
+
+        if ($reader instanceof GldgJson) {
+            return $read;
+        }
 
         if ($reader instanceof ZoommerJson) {
             try {

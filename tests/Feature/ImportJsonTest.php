@@ -200,6 +200,70 @@ class ImportJsonTest extends TestCase
             ->assertSet('preview.0.state', 'update');
     }
 
+    protected function gldgProduct(string $sku, array $overrides = []): array
+    {
+        return array_replace([
+            'id' => (int) $sku,
+            'sku' => $sku,
+            'name' => 'A/C CHIGO '.$sku,
+            'model' => 'CF-'.$sku,
+            'price' => '2800.00',
+            'price_old' => null,
+            'rrp' => '3499.00',
+            'rrp_old' => '3999.00',
+            'stock_level' => 'gt10',
+            'category' => ['id' => 228, 'name' => 'Air Conditioner', 'parent' => 227],
+            'image_url' => "https://cdn-b2b.gldg.ge/products/{$sku}/a-400.webp",
+            'images' => [['id' => 1, 'src' => [
+                '160' => "https://cdn-b2b.gldg.ge/products/{$sku}/a-160.webp",
+                '1600' => "https://cdn-b2b.gldg.ge/products/{$sku}/a-1600.webp",
+                '800' => "https://cdn-b2b.gldg.ge/products/{$sku}/a-800.webp",
+            ]]],
+            'attributes' => [
+                'General information' => ['Brand' => 'CHIGO', 'Model' => 'CF-'.$sku, 'Product type' => 'Air Conditioner'],
+                'Heating and air conditioning' => ['BTU class' => '48000 BTU/h', 'Recommended area' => '100-150 m²'],
+            ],
+            'iapi_price' => '3499.00',
+            'iapi_price_source' => 'rrp',
+        ], $overrides);
+    }
+
+    public function test_a_global_distribution_file_saves_products_at_the_recommended_price(): void
+    {
+        Storage::fake('public');
+        $gldg = Supplier::query()->where('code', 'gldg')->sole();
+
+        $products = [
+            $this->gldgProduct('03492'),
+            $this->gldgProduct('03493', ['rrp' => null, 'rrp_old' => null, 'iapi_price' => null, 'stock_level' => 'le10']),
+            $this->gldgProduct('03494', ['price' => '0.00', 'rrp' => null, 'iapi_price' => null]),
+        ];
+
+        Livewire::test(ImportJson::class)
+            ->set('data.supplier_id', $gldg->id)
+            ->call('uploaded', $this->upload(json_encode($products, JSON_PRETTY_PRINT)), 'gldg-products.json')
+            ->call('look')
+            ->assertSet('total', 3)
+            ->assertSet('valid', 2)
+            ->assertSet('preview.0.sku', 'gldg-03492')
+            ->assertSet('preview.2.state', 'invalid')
+            ->call('startSaving')
+            ->assertSet('saved', 2);
+
+        $first = Product::query()->where('sku', 'gldg-03492')->with('kaTranslation', 'brand')->sole();
+        $this->assertSame('A/C CHIGO 03492', $first->kaTranslation->name);
+        $this->assertSame('3499.00', $first->cost_price);
+        $this->assertSame('3999.00', $first->offers()->sole()->old_cost_price);
+        $this->assertSame(20, $first->stock);
+        $this->assertSame('CHIGO', $first->brand->name);
+
+        $second = Product::query()->where('sku', 'gldg-03493')->sole();
+        $this->assertSame('3500.00', $second->cost_price);
+        $this->assertSame(5, $second->stock);
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://cdn-b2b.gldg.ge/products/03492/a-1600.webp');
+    }
+
     public function test_a_single_answer_can_have_cost_and_stock_corrected(): void
     {
         $alta = Supplier::query()->where('code', 'alta')->sole();
