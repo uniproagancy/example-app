@@ -26,6 +26,8 @@ class MagiToysSupplierSeeder extends Seeder
 
                 'min_cost' => 70,
 
+                'regular_markup' => 20,
+
                 'columns' => [
                     'key' => 'C',
                     'key_as' => 'url',

@@ -56,6 +56,13 @@ class Supplier extends Model
         return $cost;
     }
 
+    public function regularPrice(float $price): ?float
+    {
+        $percent = (float) ($this->config['regular_markup'] ?? 0);
+
+        return $percent > 0 && $price > 0 ? round($price * (1 + $percent / 100)) : null;
+    }
+
     public function offers(): HasMany
     {
         return $this->hasMany(ProductOffer::class);

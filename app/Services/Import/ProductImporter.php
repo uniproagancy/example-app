@@ -310,13 +310,15 @@ class ProductImporter
 
     protected function strikeThrough(ProductOffer $offer, float $price): ?float
     {
-        if (! $offer->old_cost_price) {
-            return null;
+        $was = $offer->old_cost_price ? $this->sellingPrice($offer, (float) $offer->old_cost_price) : 0;
+
+        if ($was > $price) {
+            return $was;
         }
 
-        $was = $this->sellingPrice($offer, (float) $offer->old_cost_price);
+        $regular = $offer->supplier?->regularPrice($price);
 
-        return $was > $price ? $was : null;
+        return $regular > $price ? $regular : null;
     }
 
     protected function fillTaxonomy(Product $product, Supplier $supplier, ProductPayload $payload): void

@@ -44,7 +44,7 @@ class SupplierResource extends Resource
     use HasAdminLabels;
     use HasTrash;
 
-    public const COMMON_CONFIG = ['require_stock', 'require_image', 'publish_on_import', 'min_cost', 'rate', 'columns'];
+    public const COMMON_CONFIG = ['require_stock', 'require_image', 'publish_on_import', 'min_cost', 'regular_markup', 'rate', 'columns'];
 
     protected static string $labelKey = 'suppliers';
 
@@ -145,6 +145,13 @@ class SupplierResource extends Resource
                                 ->numeric()
                                 ->minValue(0)
                                 ->suffix('₾'),
+                            TextInput::make('config.regular_markup')
+                                ->label(__('admin.suppliers.regular_markup'))
+                                ->helperText(__('admin.suppliers.regular_markup_help'))
+                                ->numeric()
+                                ->minValue(0)
+                                ->maxValue(200)
+                                ->suffix('%'),
                             TextInput::make('config.rate')
                                 ->label(__('admin.suppliers.rate'))
                                 ->helperText(__('admin.suppliers.rate_help'))
@@ -288,7 +295,7 @@ class SupplierResource extends Resource
             fn ($value) => $value !== null && $value !== '',
         );
 
-        foreach (['min_cost', 'rate'] as $number) {
+        foreach (['min_cost', 'regular_markup', 'rate'] as $number) {
             if (isset($common[$number])) {
                 $common[$number] = $number === 'rate' ? (int) $common[$number] : (float) $common[$number];
             }

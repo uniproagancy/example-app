@@ -58,4 +58,23 @@ class SupplierMarkupTest extends TestCase
         $this->artisan('products:reprice', ['supplier' => 'marked'])->assertSuccessful();
         $this->assertSame('999.00', Product::query()->find($dear->id)->price);
     }
+
+    public function test_the_current_price_stays_as_the_sale_and_the_regular_price_is_a_percent_higher(): void
+    {
+        Storage::fake('public');
+        $supplier = $this->supplier();
+        $importer = app(ProductImporter::class);
+
+        $toy = $importer->import($supplier, new ProductPayload(...FakeSupplierDriver::payload('1', ['costPrice' => 149.0])));
+        $sale = $importer->import($supplier, new ProductPayload(...FakeSupplierDriver::payload('2', ['costPrice' => 100.0, 'oldCostPrice' => 200.0])));
+
+        $this->assertNull($toy->fresh()->old_price);
+
+        $supplier->update(['config' => ['regular_markup' => 20]]);
+        $this->artisan('products:reprice', ['supplier' => 'marked'])->assertSuccessful();
+
+        $this->assertSame('149.00', $toy->fresh()->price);
+        $this->assertSame('179.00', $toy->fresh()->old_price);
+        $this->assertSame('200.00', $sale->fresh()->old_price);
+    }
 }
