@@ -1,7 +1,6 @@
 <article
     data-card
     x-data="{ id: @js($product['id']), loaded: false }"
-    @isset($filter) x-show="visible(@js($product['sub']))" @endisset
     class="@container relative flex flex-col rounded-[18px] border border-line-soft bg-white px-1.5 pt-1.5 pb-3 hover:-translate-y-1 hover:border-transparent hover:shadow-[0_18px_40px_-12px_rgba(10,22,51,.16)] sm:px-2 sm:pt-2 sm:pb-4"
 >
     <div class="relative aspect-[4/4.3] w-full overflow-hidden rounded-[14px] bg-card">

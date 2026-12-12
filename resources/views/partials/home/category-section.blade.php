@@ -1,7 +1,6 @@
             <section
                 id="sec-{{ $section['id'] }}"
                 wire:key="section-{{ $section['id'] }}"
-                x-data="productSection"
                 data-rise
                 class="mt-11 scroll-mt-[140px] sm:mt-16"
             >
@@ -17,32 +16,13 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-3">
-                        <div class="hidden gap-1.5 sm:flex">
-                            <button type="button" x-on:click="scroll(-1)" aria-label="{{ __('shop.prev') }}" class="grid size-10 place-items-center rounded-full bg-soft text-navy hover:bg-brand hover:text-white">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg>
-                            </button>
-                            <button type="button" x-on:click="scroll(1)" aria-label="{{ __('shop.next') }}" class="grid size-10 place-items-center rounded-full bg-soft text-navy hover:bg-brand hover:text-white">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
-                            </button>
-                        </div>
                         <a href="{{ $section['url'] }}" wire:navigate class="flex h-[38px] items-center gap-1.5 rounded-full bg-tint px-[18px] font-caps text-[13px] font-bold tracking-[0.3px] text-brand uppercase hover:bg-brand hover:text-white">{{ __('shop.all_in_category') }} →</a>
                     </div>
                 </div>
 
-                <div class="mb-[22px] hidden max-w-full flex-wrap gap-0.5 rounded-full bg-soft p-1 sm:inline-flex">
-                    @foreach (array_merge([''], $section['chips']) as $chip)
-                        <button
-                            type="button"
-                            x-on:click="select(@js($chip))"
-                            class="h-[34px] shrink-0 rounded-full px-4 text-[13px] font-bold whitespace-nowrap transition"
-                            :class="active === @js($chip) ? 'bg-white text-navy shadow-[0_1px_4px_rgba(10,22,51,.12)]' : 'bg-transparent text-muted'"
-                        >{{ $chip === '' ? __('shop.all') : App\Support\Catalog::label($chip) }}</button>
-                    @endforeach
-                </div>
-
-                <div x-ref="track" class="carousel auto-cols-[calc((100%-10px)/2)] gap-2.5 sm:auto-cols-[calc((100%-24px)/3)] sm:gap-3 md:auto-cols-[calc((100%-36px)/4)] lg:auto-cols-[calc((100%-48px)/5)]">
+                <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
                     @foreach ($section['products'] as $product)
-                        @include('partials.product-card', ['product' => $product, 'filter' => true])
+                        @include('partials.product-card', ['product' => $product])
                     @endforeach
                 </div>
             </section>

@@ -135,13 +135,16 @@ class CatalogTest extends TestCase
         $all = Catalog::productsIn(CategoryTree::roots()->firstWhere('id', $section['key']));
         $section = Catalog::sections()->firstWhere('id', $section['id']);
 
-        $this->assertGreaterThan(Catalog::SECTION_PRODUCTS + Catalog::SECTION_CHIP_PRODUCTS * Catalog::SECTION_CHIPS, $all->count());
-        $this->assertLessThanOrEqual(Catalog::SECTION_PRODUCTS + Catalog::SECTION_CHIP_PRODUCTS * Catalog::SECTION_CHIPS, $section['products']->count());
-        $this->assertSame($all->take(Catalog::SECTION_PRODUCTS)->pluck('id')->all(), $section['products']->take(Catalog::SECTION_PRODUCTS)->pluck('id')->all());
+        $this->assertSame(6, Catalog::SECTION_PRODUCTS);
+        $this->assertGreaterThan(Catalog::SECTION_PRODUCTS, $all->count());
+        $this->assertSame($all->take(Catalog::SECTION_PRODUCTS)->pluck('id')->all(), $section['products']->pluck('id')->all());
 
-        foreach ($section['chips'] as $chip) {
-            $this->assertTrue($section['products']->contains(fn (array $product) => (string) $product['sub'] === $chip));
-        }
+        $this->refreshApplicationWithLocale('ka');
+        $html = $this->get('/ka')->assertOk()->getContent();
+        preg_match('/<section\s+id="sec-'.preg_quote($section['id'], '/').'".*?<\/section>/s', $html, $match);
+
+        $this->assertSame(Catalog::SECTION_PRODUCTS, substr_count($match[0], 'data-card'));
+        $this->assertStringNotContainsString('carousel', $match[0]);
     }
 
     public function test_catalog_opens_on_category_tiles_without_products(): void
@@ -439,37 +442,6 @@ class CatalogTest extends TestCase
         );
 
         $this->get('/ka')->assertOk()->assertSee('searchBox(', false);
-    }
-
-    public function test_home_section_tabs_name_subcategories_that_have_no_code(): void
-    {
-        $this->refreshApplicationWithLocale('ka');
-
-        $iphone = Product::query()->where('sku', 'ip16')->sole();
-        $root = CategoryTree::find($iphone->category_id);
-        $root = $root['parent_id'] ? CategoryTree::ancestors($root['id'])->first() : $root;
-        Category::query()->whereKey($root['id'])->update(['show_on_main' => true]);
-
-        $child = Category::createUnder($root['id'], 'ქეისები უკოდოდ');
-        $iphone->update(['category_id' => $child->id]);
-        CategoryTree::flush();
-        Catalog::flush();
-
-        $this->assertSame('ქეისები უკოდოდ', Catalog::label((string) $child->id));
-
-        $this->get('/ka')
-            ->assertOk()
-            ->assertSee('ქეისები უკოდოდ</button>', false)
-            ->assertDontSee('>'.$child->id.'</button>', false);
-    }
-
-    public function test_home_sections_show_only_the_busiest_subcategories_as_tabs(): void
-    {
-        $section = Catalog::sections()->sortByDesc(fn (array $section) => $section['products']->pluck('sub')->unique()->count())->first();
-        $counts = $section['products']->countBy('sub')->sortDesc();
-
-        $this->assertLessThanOrEqual(Catalog::SECTION_CHIPS, count($section['chips']));
-        $this->assertSame($counts->keys()->take(Catalog::SECTION_CHIPS)->map(fn ($sub) => (string) $sub)->values()->all(), $section['chips']);
     }
 
     public function test_catalog_menu_hides_categories_without_products(): void

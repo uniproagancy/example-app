@@ -534,18 +534,6 @@ const carousel = () => ({
 
 Alpine.data('carousel', carousel);
 
-Alpine.data('productSection', () => ({
-    ...carousel(),
-    active: '',
-    select(value) {
-        this.active = value;
-        this.$nextTick(() => this.$refs.track && this.$refs.track.scrollTo({ left: 0 }));
-    },
-    visible(sub) {
-        return this.active === '' || this.active === sub;
-    },
-}));
-
 const money = (amount) => `${Math.round(amount).toLocaleString('en-US').replace(/,/g, ' ')} ₾`;
 
 Alpine.data('productPage', (config) => ({
