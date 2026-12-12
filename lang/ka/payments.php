@@ -35,6 +35,7 @@ return [
 
     'drivers' => [
         'flitt' => 'Flitt — ბარათით',
+        'flitt-installment' => 'Flitt — TBC განვადება',
         'bog-installment' => 'საქართველოს ბანკი — განვადება',
         'tbc-installment' => 'TBC — განვადება',
         'credo-installment' => 'Credo — განვადება',

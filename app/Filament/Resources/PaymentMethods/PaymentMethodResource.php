@@ -217,6 +217,7 @@ class PaymentMethodResource extends Resource
     {
         return match ($driver) {
             'flitt' => 'FLITT_MERCHANT_ID, FLITT_SECRET_KEY',
+            'flitt-installment' => 'FLITT_MERCHANT_ID, FLITT_SECRET_KEY, FLITT_INSTALLMENT_BANK',
             'bog-installment' => 'BOG_INSTALLMENT_PUBLIC_KEY, BOG_INSTALLMENT_SECRET_KEY, BOG_SDK_CLIENT_ID',
             'tbc-installment' => 'TBC_CLIENT_ID, TBC_CLIENT_SECRET, TBC_MERCHANT_KEY, TBC_CAMPAIGN_ID',
             'credo-installment' => 'CREDO_MERCHANT_ID, CREDO_SECRET',

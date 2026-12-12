@@ -11,6 +11,7 @@ use App\Models\PaymentTransaction;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\Payments\Drivers\Flitt;
+use App\Services\Payments\PaymentManager;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -133,6 +134,46 @@ class PaymentFlowTest extends TestCase
                 && str_contains($sent['server_callback_url'], '/payment/callback/flitt')
                 && str_contains($sent['response_url'], 'signature=');
         });
+    }
+
+    public function test_tbc_instalments_through_flitt_open_the_flitt_page_in_instalment_mode(): void
+    {
+        $this->configureBog();
+        $this->fakeBog();
+        config(['services.flitt.installment_bank' => 'x']);
+
+        $method = PaymentMethod::query()->where('code', 'flitt_installment')->sole();
+        $this->assertFalse($method->is_active);
+        $this->assertNotContains('flitt_installment', PaymentMethod::forCheckout(1000)->pluck('code')->all());
+
+        $method->update(['is_active' => true]);
+        $this->assertContains('flitt_installment', PaymentMethod::forCheckout(1000)->pluck('code')->all());
+        $this->assertNotContains('flitt_installment', PaymentMethod::forCheckout(100)->pluck('code')->all());
+
+        $order = $this->order('flitt_installment');
+
+        $transaction = app(PaymentManager::class)->start($order, 'flitt-installment');
+
+        $this->assertSame('https://pay.flitt.com/merchants/test/index.html?token=abc', $transaction->redirect_url);
+        $this->assertSame('flitt-installment', $transaction->driver);
+
+        Http::assertSent(function ($request) {
+            $sent = $request['request'] ?? [];
+
+            return $request->url() === 'https://pay.flitt.com/api/checkout/url'
+                && ($sent['payment_systems'] ?? null) === 'installments'
+                && ($sent['payment_method'] ?? null) === 'x'
+                && $sent['signature'] === app(Flitt::class)->signature($sent)
+                && str_contains($sent['server_callback_url'], '/payment/callback/flitt-installment');
+        });
+
+        $this->postJson('/payment/callback/flitt-installment', $this->flittStatus($transaction->external_id, 'approved', 100000))->assertOk();
+
+        $this->assertSame('paid', $order->fresh()->payment_status);
+        $this->assertSame('success', $transaction->fresh()->status);
+
+        config(['services.flitt.installment_bank' => 'bog']);
+        $this->assertNotContains('flitt_installment', PaymentMethod::forCheckout(1000)->pluck('code')->all());
     }
 
     public function test_bank_callback_settles_the_order_only_after_asking_the_bank(): void

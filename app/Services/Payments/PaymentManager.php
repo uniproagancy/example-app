@@ -9,6 +9,7 @@ use App\Services\Payments\Drivers\BogInstallment;
 use App\Services\Payments\Drivers\CredoInstallment;
 use App\Services\Payments\Drivers\CredoSplit;
 use App\Services\Payments\Drivers\Flitt;
+use App\Services\Payments\Drivers\FlittInstallment;
 use App\Services\Payments\Drivers\TbcInstallment;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -19,6 +20,7 @@ class PaymentManager
 {
     public const DRIVERS = [
         Flitt::NAME => Flitt::class,
+        FlittInstallment::NAME => FlittInstallment::class,
         'bog-installment' => BogInstallment::class,
         'tbc-installment' => TbcInstallment::class,
         'credo-installment' => CredoInstallment::class,

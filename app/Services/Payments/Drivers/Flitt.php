@@ -32,7 +32,8 @@ class Flitt implements PaymentDriver
             'lang' => 'ka',
             'sender_email' => $order->email,
             'response_url' => URL::temporarySignedRoute('payment.return', now()->addHours(6), ['number' => $order->number]),
-            'server_callback_url' => route('payment.callback', ['driver' => self::NAME]),
+            'server_callback_url' => route('payment.callback', ['driver' => static::NAME]),
+            ...$this->checkoutOptions(),
         ]);
 
         $response = Http::acceptJson()->timeout(30)->post($this->url('checkout/url'), ['request' => $request]);
@@ -51,7 +52,7 @@ class Flitt implements PaymentDriver
 
         return PaymentTransaction::query()->create([
             'order_id' => $order->id,
-            'driver' => self::NAME,
+            'driver' => static::NAME,
             'external_id' => $request['order_id'],
             'amount' => $order->amountToPay(),
             'status' => PaymentTransaction::PENDING,
@@ -129,7 +130,7 @@ class Flitt implements PaymentDriver
         }
 
         $transaction = PaymentTransaction::query()
-            ->where('driver', self::NAME)
+            ->where('driver', static::NAME)
             ->where('external_id', $data['order_id'])
             ->first();
 
@@ -203,6 +204,11 @@ class Flitt implements PaymentDriver
         ]);
 
         return ['status' => $status, 'message' => $message];
+    }
+
+    protected function checkoutOptions(): array
+    {
+        return [];
     }
 
     public function signature(array $params): string
