@@ -72,6 +72,12 @@ new class extends Component
                     {!! App\Support\Html::clean($page->body) !!}
                 </div>
             @endif
+
+            @if (in_array($page->slug, ['terms', 'privacy', 'delivery', 'returns', 'warranty'], true))
+                <div class="max-w-[820px]">
+                    @include('partials.company-details')
+                </div>
+            @endif
         </article>
     </div>
 </main>

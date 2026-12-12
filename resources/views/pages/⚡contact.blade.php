@@ -153,6 +153,8 @@ new class extends Component
         </div>
     </section>
 
+    @include('partials.company-details')
+
     <section class="grid grid-cols-1 items-start gap-7 pb-2 lg:grid-cols-2">
         <div class="flex flex-col gap-3.5 px-1 py-2">
             <h2 class="m-0 font-sans text-2xl font-extrabold normal-case">{{ __('pages.contact.faq_title') }}</h2>

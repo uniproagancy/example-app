@@ -141,6 +141,21 @@ class ProductTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/<section id="desc"[^>]*x-cloak/', $html);
     }
 
+    public function test_a_product_without_a_description_gets_one_written_from_its_specs(): void
+    {
+        $this->refreshApplicationWithLocale('ka');
+
+        $iphone = Product::query()->where('sku', 'ip16')->sole();
+        $iphone->translations()->update(['description' => null]);
+        Catalog::flush();
+
+        $this->get('/ka/product/apple-iphone-16-pro')
+            ->assertOk()
+            ->assertSee('role="tablist"', false)
+            ->assertSee(__('product.generated.specs'))
+            ->assertSee(__('product.generated.service'));
+    }
+
     public function test_admins_also_see_the_sku_with_a_link_to_edit(): void
     {
         $this->refreshApplicationWithLocale('ka');

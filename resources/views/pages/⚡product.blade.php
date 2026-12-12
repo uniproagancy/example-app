@@ -9,6 +9,7 @@ use App\Support\Locales;
 use App\Support\RecentlyViewed;
 use App\Support\Seo;
 use App\Support\Site;
+use Illuminate\Support\Collection;
 use Livewire\Component;
 use Mcamara\LaravelLocalization\Facades\LaravelLocalization;
 
@@ -62,6 +63,15 @@ new class extends Component
 
         $trail = $category ? CategoryTree::ancestors($category['id'])->push($category) : collect();
 
+        $specs = ProductSpec::query()->where('product_id', $product['id'])->with(['translations', 'attribute.translations'])->orderBy('position')->get()
+            ->map(fn (ProductSpec $spec) => ['name' => (string) $spec->attribute?->name, 'value' => (string) $spec->value])
+            ->filter(fn (array $spec) => $spec['name'] !== '' && $spec['value'] !== '' && ! Warranty::isWarrantySpec($spec['name']))
+            ->values();
+
+        if (blank(trim(strip_tags((string) $product['description'])))) {
+            $product['description'] = $this->generatedDescription($product, $specs, $category);
+        }
+
         if ($product) {
             $fullName = Catalog::productTitle($product['brand'], $product['name']);
             $details = Seo::text($product['subtitle'], $product['description']);
@@ -88,16 +98,26 @@ new class extends Component
         return $this->view([
             'product' => $product,
             'breadcrumbs' => $trail,
-            'specs' => $product
-                ? ProductSpec::query()->where('product_id', $product['id'])->with(['translations', 'attribute.translations'])->orderBy('position')->get()
-                    ->map(fn (ProductSpec $spec) => ['name' => (string) $spec->attribute?->name, 'value' => (string) $spec->value])
-                    ->filter(fn (array $spec) => $spec['name'] !== '' && $spec['value'] !== '' && ! Warranty::isWarrantySpec($spec['name']))
-                    ->values()
-                : collect(),
+            'specs' => $specs,
             'similar' => $product ? Catalog::similar($product) : collect(),
             'recentProducts' => RecentlyViewed::products($product['id'] ?? null),
             'variants' => $product ? Catalog::variantSwitchers($product) : [],
         ])->title($product['name'] ?? '');
+    }
+
+    protected function generatedDescription(array $product, Collection $specs, ?array $category): string
+    {
+        $replace = [
+            'name' => e(Catalog::productTitle($product['brand'], $product['name'])),
+            'category' => e($category['title'] ?? ''),
+            'price' => e($product['priceLabel']),
+        ];
+        $intro = __($category ? 'product.generated.intro' : 'product.generated.intro_plain', $replace);
+        $lines = $specs->take(6)->map(fn (array $spec) => '<li>'.e($spec['name']).': '.e($spec['value']).'</li>')->implode('');
+
+        return '<p>'.$intro.'</p>'
+            .($lines !== '' ? '<p>'.e(__('product.generated.specs')).'</p><ul>'.$lines.'</ul>' : '')
+            .'<p>'.e(__('product.generated.service')).'</p>';
     }
 };
 ?>

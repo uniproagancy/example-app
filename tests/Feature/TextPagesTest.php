@@ -6,6 +6,7 @@ use App\Filament\Resources\TextPages\Pages\CreateTextPage;
 use App\Filament\Resources\TextPages\Pages\EditTextPage;
 use App\Filament\Resources\TextPages\TextPageResource;
 use App\Models\Page;
+use App\Models\Setting;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -34,6 +35,19 @@ class TextPagesTest extends TestCase
             ->assertSee(url('/ka/info/terms'), false);
 
         $this->get('/ka/info/nope')->assertNotFound();
+
+        Setting::put('company_name', 'შპს „ელიო“');
+        Setting::put('company_code', '405123456');
+        Setting::put('company_address', 'თბილისი, ვაჟა-ფშაველას 1');
+
+        foreach (['/ka/info/terms', '/ka/info/privacy', '/ka/contact'] as $url) {
+            $this->get($url)->assertOk()
+                ->assertSee(__('shop.company.title'))
+                ->assertSee('405123456')
+                ->assertSee('თბილისი, ვაჟა-ფშაველას 1');
+        }
+
+        $this->get('/ka')->assertSee('შპს „ელიო“ · ს/კ 405123456');
 
         Page::query()->where('slug', 'warranty')->update(['is_active' => false]);
         $this->get('/ka/info/warranty')->assertNotFound();
