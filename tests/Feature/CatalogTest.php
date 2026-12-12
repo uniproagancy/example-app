@@ -444,6 +444,27 @@ class CatalogTest extends TestCase
         $this->get('/ka')->assertOk()->assertSee('searchBox(', false);
     }
 
+    public function test_home_sections_link_their_busiest_subcategories_under_the_title(): void
+    {
+        $this->refreshApplicationWithLocale('ka');
+
+        $section = Catalog::sections()->sortByDesc(fn (array $section) => count($section['chips']))->first();
+        $counts = Catalog::productsIn(CategoryTree::roots()->firstWhere('id', $section['key']))->pluck('sub')->filter()->countBy()->sortDesc();
+        $expected = $counts->keys()->take(Catalog::SECTION_CHIPS)
+            ->map(fn ($sub) => CategoryTree::findByCode((string) $sub) ?? CategoryTree::find((int) $sub))
+            ->map(fn (array $node) => ['name' => $node['title'], 'url' => CategoryTree::url($node)])
+            ->values()->all();
+
+        $this->assertNotEmpty($section['chips']);
+        $this->assertSame($expected, $section['chips']);
+
+        $response = $this->get('/ka')->assertOk();
+
+        foreach ($section['chips'] as $chip) {
+            $response->assertSee('href="'.$chip['url'].'"', false)->assertSee($chip['name']);
+        }
+    }
+
     public function test_catalog_menu_hides_categories_without_products(): void
     {
         $this->refreshApplicationWithLocale('ka');

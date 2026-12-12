@@ -24,6 +24,8 @@ class Catalog
 
     public const SECTION_PRODUCTS = 6;
 
+    public const SECTION_CHIPS = 4;
+
     public const SHIPPING_PRICE = 5;
 
     public const INSTALLMENT_MONTHS = 24;
@@ -266,13 +268,27 @@ class Catalog
             ->where('show_on_main', true)
             ->values()
             ->map(function (array $root) use ($products) {
+                $items = static::productsIn($root, $products);
+
                 return [
                     ...static::presentCategory($root, $products),
-                    'products' => static::byTreeOrder(static::productsIn($root, $products))->take(self::SECTION_PRODUCTS)->values(),
+                    'products' => static::byTreeOrder($items)->take(self::SECTION_PRODUCTS)->values(),
+                    'chips' => static::sectionChips($items),
                 ];
             })
             ->filter(fn (array $section) => $section['products']->isNotEmpty())
             ->values();
+    }
+
+    protected static function sectionChips(Collection $items): array
+    {
+        return $items->pluck('sub')->filter()->countBy()->sortDesc()->keys()
+            ->map(fn ($sub) => CategoryTree::findByCode((string) $sub) ?? (ctype_digit((string) $sub) ? CategoryTree::find((int) $sub) : null))
+            ->filter()
+            ->take(self::SECTION_CHIPS)
+            ->map(fn (array $node) => ['name' => $node['title'], 'url' => CategoryTree::url($node)])
+            ->values()
+            ->all();
     }
 
     public static function deal(): ?array

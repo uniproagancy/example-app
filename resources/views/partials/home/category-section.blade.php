@@ -20,6 +20,15 @@
                     </div>
                 </div>
 
+                @if ($section['chips'])
+                    <div class="mb-[22px] hidden max-w-full flex-wrap gap-0.5 rounded-full bg-soft p-1 sm:inline-flex">
+                        <span class="flex h-[34px] shrink-0 items-center rounded-full bg-white px-4 text-[13px] font-bold whitespace-nowrap text-navy shadow-[0_1px_4px_rgba(10,22,51,.12)]">{{ __('shop.all') }}</span>
+                        @foreach ($section['chips'] as $chip)
+                            <a href="{{ $chip['url'] }}" wire:navigate class="flex h-[34px] shrink-0 items-center rounded-full px-4 text-[13px] font-bold whitespace-nowrap text-muted transition hover:bg-white hover:text-navy">{{ $chip['name'] }}</a>
+                        @endforeach
+                    </div>
+                @endif
+
                 <div class="-mt-1 grid snap-x snap-mandatory auto-cols-[44%] grid-flow-col gap-2.5 overflow-x-auto pt-1 pb-2 [scrollbar-width:none] sm:auto-cols-[31%] sm:gap-3 md:auto-cols-[23.5%] lg:grid-flow-row lg:grid-cols-6 lg:overflow-visible [&>*]:snap-start">
                     @foreach ($section['products'] as $product)
                         @include('partials.product-card', ['product' => $product])
