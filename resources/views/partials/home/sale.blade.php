@@ -11,7 +11,7 @@
             </div>
             <div class="flex flex-col gap-6 sm:gap-8">
                 @foreach ($campaigns as $campaign)
-                    <div wire:key="home-campaign-{{ $campaign['id'] }}" x-data="carousel" class="relative isolate grid grid-cols-1 gap-5 overflow-hidden rounded-3xl p-5 text-white sm:p-7 lg:grid-cols-[minmax(0,230px)_minmax(0,1fr)] lg:gap-7 {{ $campaign['background'] }}">
+                    <div wire:key="home-campaign-{{ $campaign['id'] }}" class="relative isolate grid grid-cols-1 gap-5 overflow-hidden rounded-3xl p-5 text-white sm:p-7 lg:gap-6 {{ $campaign['background'] }}">
                         @if ($campaign['image'])
                             <img src="{{ $campaign['image'] }}" alt="" loading="lazy" class="absolute inset-0 -z-10 size-full object-cover">
                             <div class="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(10,22,51,.92)_0%,rgba(10,22,51,.75)_100%)]"></div>
@@ -31,7 +31,7 @@
                                     <span class="inline-flex h-7 items-center rounded-full bg-sale px-3 text-xs font-extrabold">{{ __('pages.campaign.up_to', ['percent' => $campaign['maxDiscount']]) }}</span>
                                 @endif
                             </div>
-                            <div class="mt-auto flex flex-col gap-2 pt-4 lg:pt-10">
+                            <div class="mt-auto flex flex-col gap-2 pt-2">
                                 @if ($campaign['badge'])
                                     <span class="font-display text-[44px] leading-none font-extrabold">{{ $campaign['badge'] }}</span>
                                 @endif
@@ -53,19 +53,11 @@
 
                         @if ($campaign['products']->isNotEmpty())
                             <div class="relative min-w-0 text-navy">
-                                <div x-ref="track" style="margin-inline: 0; padding-inline: 0" class="carousel auto-cols-[calc((100%-10px)/2)] gap-2.5 sm:auto-cols-[calc((100%-24px)/3)] sm:gap-3 md:auto-cols-[calc((100%-36px)/4)] lg:auto-cols-[calc((100%-48px)/5)]">
-                                    @foreach ($campaign['products'] as $product)
+                                <div class="-mt-1 grid snap-x snap-mandatory auto-cols-[44%] grid-flow-col gap-2.5 overflow-x-auto pt-1 pb-2 [scrollbar-width:none] sm:auto-cols-[31%] sm:gap-3 md:auto-cols-[23.5%] lg:grid-flow-row lg:grid-cols-6 lg:overflow-visible [&>*]:snap-start">
+                                    @foreach ($campaign['products']->take(6) as $product)
                                         @include('partials.product-card', ['product' => $product])
                                     @endforeach
                                 </div>
-                                @if ($campaign['products']->count() > 2)
-                                    <button type="button" x-on:click="scroll(-1)" aria-label="{{ __('shop.prev') }}" class="absolute top-1/2 -left-3 hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-white text-navy shadow-[0_4px_14px_rgba(10,22,51,.25)] hover:bg-brand hover:text-white sm:grid">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg>
-                                    </button>
-                                    <button type="button" x-on:click="scroll(1)" aria-label="{{ __('shop.next') }}" class="absolute top-1/2 -right-3 hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-white text-navy shadow-[0_4px_14px_rgba(10,22,51,.25)] hover:bg-brand hover:text-white sm:grid">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
-                                    </button>
-                                @endif
                             </div>
                         @endif
                     </div>
