@@ -20,7 +20,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
+                <div class="-mt-1 grid snap-x snap-mandatory auto-cols-[44%] grid-flow-col gap-2.5 overflow-x-auto pt-1 pb-2 [scrollbar-width:none] sm:auto-cols-[31%] sm:gap-3 md:auto-cols-[23.5%] lg:grid-flow-row lg:grid-cols-6 lg:overflow-visible [&>*]:snap-start">
                     @foreach ($section['products'] as $product)
                         @include('partials.product-card', ['product' => $product])
                     @endforeach
