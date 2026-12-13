@@ -42,6 +42,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Columns\ViewColumn;
+use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
@@ -173,7 +174,8 @@ class CategoryResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query
+            ->modifyQueryUsing(fn (Builder $query, HasTable $livewire) => $query
+                ->when($livewire instanceof ListCategories && $livewire->collapsesTree(), fn (Builder $query) => $query->whereKey(static::visibleIds($livewire->expanded)))
                 ->with('kaTranslation')
                 ->withCount(['children', 'products'])
                 ->orderByRaw(static::treeOrderSql($query)))
@@ -184,6 +186,9 @@ class CategoryResource extends Resource
                 ViewColumn::make('kaTranslation.title')
                     ->label(__('admin.categories.title'))
                     ->view('filament.tables.columns.category-tree')
+                    ->action(fn (Category $record, HasTable $livewire) => $livewire instanceof ListCategories && $record->children_count
+                        ? $livewire->toggleCategory($record->getKey())
+                        : $livewire->redirect(static::getUrl('edit', ['record' => $record]), navigate: true))
                     ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('translations', fn (Builder $query) => $query->where('title', 'like', "%{$search}%"))),
                 TextColumn::make('products_count')
                     ->label(__('admin.categories.products'))
@@ -359,7 +364,7 @@ class CategoryResource extends Resource
                     continue;
                 }
 
-                $tree[$category->id] = ['order' => count($tree), 'depth' => $depth, 'total' => 0];
+                $tree[$category->id] = ['order' => count($tree), 'depth' => $depth, 'parent' => $parentId, 'total' => 0];
                 $walk($category->id, $depth + 1);
             }
         };
@@ -379,6 +384,25 @@ class CategoryResource extends Resource
         }
 
         return static::$tree = $tree;
+    }
+
+    public static function visibleIds(array $expanded): array
+    {
+        $open = array_flip(array_map('intval', $expanded));
+        $visible = [];
+
+        foreach (static::tree() as $id => $node) {
+            if ($node['parent'] === 0 || (isset($visible[$node['parent']]) && isset($open[$node['parent']]))) {
+                $visible[$id] = true;
+            }
+        }
+
+        return array_keys($visible);
+    }
+
+    public static function parentIds(): array
+    {
+        return collect(static::tree())->pluck('parent')->filter()->unique()->values()->all();
     }
 
     public static function reorderSiblings(array $order): void

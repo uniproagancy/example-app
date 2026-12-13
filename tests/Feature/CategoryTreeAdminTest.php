@@ -44,6 +44,7 @@ class CategoryTreeAdminTest extends TestCase
 
         $tree = CategoryResource::tree();
         $records = Livewire::test(ListCategories::class)
+            ->call('expandAllCategories')
             ->assertCanSeeTableRecords([$root, $leaf])
             ->assertSee(__('admin.categories.children_count', ['count' => $root->children()->count()]))
             ->instance()
@@ -66,6 +67,39 @@ class CategoryTreeAdminTest extends TestCase
         }
     }
 
+    public function test_the_list_opens_with_main_categories_and_unfolds_one_level_at_a_time(): void
+    {
+        $root = Category::createUnder(null, 'ტექნიკა');
+        $branch = Category::createUnder($root->id, 'სამზარეულო');
+        $leaf = Category::createUnder($branch->id, 'მიქსერები');
+        $otherRoot = Category::createUnder(null, 'სათამაშოები');
+
+        $page = Livewire::test(ListCategories::class)
+            ->assertCanSeeTableRecords([$root, $otherRoot])
+            ->assertCanNotSeeTableRecords([$branch, $leaf])
+            ->callTableColumnAction('kaTranslation.title', $root)
+            ->assertSet('expanded', [$root->id])
+            ->assertCanSeeTableRecords([$root, $branch])
+            ->assertCanNotSeeTableRecords([$leaf])
+            ->callTableColumnAction('kaTranslation.title', $branch)
+            ->assertCanSeeTableRecords([$branch, $leaf]);
+
+        $records = $page->instance()->getTableRecords()->pluck('id')->all();
+        $this->assertSame([$root->id, $branch->id, $leaf->id], array_slice($records, array_search($root->id, $records), 3));
+
+        $page->callTableColumnAction('kaTranslation.title', $root)
+            ->assertCanNotSeeTableRecords([$branch, $leaf])
+            ->callTableColumnAction('kaTranslation.title', $otherRoot)
+            ->assertRedirect(CategoryResource::getUrl('edit', ['record' => $otherRoot]))
+            ->call('collapseAllCategories')
+            ->assertSet('expanded', [])
+            ->call('expandAllCategories')
+            ->assertCanSeeTableRecords([$root, $branch, $leaf, $otherRoot])
+            ->call('collapseAllCategories')
+            ->searchTable('მიქსერ')
+            ->assertCanSeeTableRecords([$leaf]);
+    }
+
     public function test_several_selected_categories_move_under_another_parent_at_once(): void
     {
         $target = Category::createUnder(null, 'სამიზნე');
@@ -74,6 +108,7 @@ class CategoryTreeAdminTest extends TestCase
         $child = Category::createUnder($first->id, 'შვილი');
 
         Livewire::test(ListCategories::class)
+            ->call('expandAllCategories')
             ->callTableBulkAction('move', [$first, $second], ['parent_id' => $target->id])
             ->assertHasNoTableBulkActionErrors()
             ->assertNotified(__('admin.categories.moved', ['count' => 2]));
@@ -84,6 +119,7 @@ class CategoryTreeAdminTest extends TestCase
         $this->assertSame($first->id, $child->fresh()->parent_id);
 
         Livewire::test(ListCategories::class)
+            ->call('expandAllCategories')
             ->callTableBulkAction('move', [$target], ['parent_id' => $first->id])
             ->assertNotified(__('admin.categories.moved', ['count' => 0]));
 
@@ -91,6 +127,7 @@ class CategoryTreeAdminTest extends TestCase
         $this->assertSame($target->id, $second->fresh()->parent_id);
 
         Livewire::test(ListCategories::class)
+            ->call('expandAllCategories')
             ->callTableBulkAction('move', [$first, $second], ['parent_id' => CategoryResource::ROOT])
             ->assertNotified(__('admin.categories.moved', ['count' => 2]));
 
@@ -98,6 +135,7 @@ class CategoryTreeAdminTest extends TestCase
         $this->assertNull($second->fresh()->parent_id);
 
         Livewire::test(ListCategories::class)
+            ->call('expandAllCategories')
             ->callTableBulkAction('move', [$first], ['parent_id' => null])
             ->assertHasTableBulkActionErrors(['parent_id' => 'required']);
     }
@@ -108,6 +146,7 @@ class CategoryTreeAdminTest extends TestCase
         $lastPosition = (int) Category::query()->where('parent_id', $parent->id)->max('position');
 
         Livewire::test(ListCategories::class)
+            ->call('expandAllCategories')
             ->callTableAction('addChild', $parent, ['title' => 'ქეისები'])
             ->assertHasNoTableActionErrors()
             ->assertNotified()
@@ -131,6 +170,7 @@ class CategoryTreeAdminTest extends TestCase
         $this->assertSame('დამცავი მინები', $glass->translate('ka')->title);
 
         Livewire::test(ListCategories::class)
+            ->call('expandAllCategories')
             ->callTableAction('addChild', $parent, ['title' => ''])
             ->assertHasTableActionErrors(['title' => 'required']);
     }
@@ -154,7 +194,7 @@ class CategoryTreeAdminTest extends TestCase
             Category::query()->whereNull('parent_id')->orderBy('position')->orderBy('id')->pluck('id')->all(),
         );
 
-        $page = Livewire::test(ListCategories::class);
+        $page = Livewire::test(ListCategories::class)->call('expandAllCategories');
         $records = $page->instance()->getTableRecords()->pluck('id')->all();
         $this->assertSame(array_search($parent->id, $records) + 1, array_search($second->id, $records));
 

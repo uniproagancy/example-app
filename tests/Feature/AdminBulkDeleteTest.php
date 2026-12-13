@@ -73,7 +73,7 @@ class AdminBulkDeleteTest extends TestCase
         $withChildren = $this->category('მშობელი მოუნიშნავი შვილით');
         $unselectedChild = $this->category('მოუნიშნავი შვილი', $withChildren);
 
-        Livewire::test(ListCategories::class)
+        Livewire::test(ListCategories::class)->call('expandAllCategories')
             ->callTableBulkAction('delete', [$parent, $grandchild, $child, $withProducts, $withChildren])
             ->assertNotified();
 
