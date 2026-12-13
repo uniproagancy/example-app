@@ -14,10 +14,12 @@ use App\Filament\Support\TrashActions;
 use App\Models\Category;
 use App\Models\CategoryTranslation;
 use App\Models\Product;
+use App\Support\Catalog;
 use App\Support\CategoryTree;
 use App\Support\Warranty;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -56,6 +58,8 @@ class CategoryResource extends Resource
     use AdminOnly;
     use HasAdminLabels;
     use HasTrash;
+
+    public const ROOT = 'root';
 
     protected static ?array $tree = null;
 
@@ -228,8 +232,64 @@ class CategoryResource extends Resource
                 ForceDeleteAction::make()->iconButton(),
             ])
             ->toolbarActions([
-                BulkActionGroup::make(TrashActions::bulk(static::deleteBulkAction())),
+                BulkActionGroup::make([
+                    static::moveBulkAction(),
+                    ...TrashActions::bulk(static::deleteBulkAction()),
+                ]),
             ]);
+    }
+
+    public static function moveBulkAction(): BulkAction
+    {
+        return BulkAction::make('move')
+            ->label(__('admin.categories.move'))
+            ->icon(Heroicon::OutlinedArrowsRightLeft)
+            ->modalHeading(fn (EloquentCollection $records): string => __('admin.categories.move_heading', ['count' => $records->count()]))
+            ->modalIcon(Heroicon::OutlinedArrowsRightLeft)
+            ->modalSubmitActionLabel(__('admin.categories.move_submit'))
+            ->schema([
+                Select::make('parent_id')
+                    ->label(__('admin.categories.move_to'))
+                    ->options(fn (): array => [self::ROOT => __('admin.categories.move_root')] + CategoryOptions::paths())
+                    ->searchable()
+                    ->required(),
+            ])
+            ->action(function (EloquentCollection $records, array $data): void {
+                $parentId = $data['parent_id'] === self::ROOT ? null : (int) $data['parent_id'];
+                $blocked = $parentId ? [$parentId, ...Category::query()->findOrFail($parentId)->ancestorIds()] : [];
+                $moved = 0;
+                $skipped = 0;
+
+                DB::transaction(function () use ($records, $parentId, $blocked, &$moved, &$skipped): void {
+                    $position = (int) Category::query()->where('parent_id', $parentId)->max('position');
+
+                    foreach ($records->sortBy(['position', 'id']) as $category) {
+                        if (in_array($category->id, $blocked, true)) {
+                            $skipped++;
+
+                            continue;
+                        }
+
+                        if ($category->parent_id === $parentId) {
+                            continue;
+                        }
+
+                        $category->update(['parent_id' => $parentId, 'position' => ++$position]);
+                        $moved++;
+                    }
+                });
+
+                static::flushTree();
+                Catalog::flush();
+
+                Notification::make()
+                    ->title(__('admin.categories.moved', ['count' => $moved]))
+                    ->body($skipped ? __('admin.categories.move_skipped', ['count' => $skipped]) : null)
+                    ->color($skipped ? 'warning' : 'success')
+                    ->icon($skipped ? Heroicon::OutlinedExclamationTriangle : Heroicon::OutlinedCheckCircle)
+                    ->send();
+            })
+            ->deselectRecordsAfterCompletion();
     }
 
     public static function addChildAction(): Action

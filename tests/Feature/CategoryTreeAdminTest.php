@@ -66,6 +66,42 @@ class CategoryTreeAdminTest extends TestCase
         }
     }
 
+    public function test_several_selected_categories_move_under_another_parent_at_once(): void
+    {
+        $target = Category::createUnder(null, 'სამიზნე');
+        $first = Category::createUnder(null, 'პირველი');
+        $second = Category::createUnder(null, 'მეორე');
+        $child = Category::createUnder($first->id, 'შვილი');
+
+        Livewire::test(ListCategories::class)
+            ->callTableBulkAction('move', [$first, $second], ['parent_id' => $target->id])
+            ->assertHasNoTableBulkActionErrors()
+            ->assertNotified(__('admin.categories.moved', ['count' => 2]));
+
+        $this->assertSame($target->id, $first->fresh()->parent_id);
+        $this->assertSame($target->id, $second->fresh()->parent_id);
+        $this->assertSame([1, 2], [$first->fresh()->position, $second->fresh()->position]);
+        $this->assertSame($first->id, $child->fresh()->parent_id);
+
+        Livewire::test(ListCategories::class)
+            ->callTableBulkAction('move', [$target], ['parent_id' => $first->id])
+            ->assertNotified(__('admin.categories.moved', ['count' => 0]));
+
+        $this->assertNull($target->fresh()->parent_id);
+        $this->assertSame($target->id, $second->fresh()->parent_id);
+
+        Livewire::test(ListCategories::class)
+            ->callTableBulkAction('move', [$first, $second], ['parent_id' => CategoryResource::ROOT])
+            ->assertNotified(__('admin.categories.moved', ['count' => 2]));
+
+        $this->assertNull($first->fresh()->parent_id);
+        $this->assertNull($second->fresh()->parent_id);
+
+        Livewire::test(ListCategories::class)
+            ->callTableBulkAction('move', [$first], ['parent_id' => null])
+            ->assertHasTableBulkActionErrors(['parent_id' => 'required']);
+    }
+
     public function test_plus_adds_a_subcategory_right_under_the_row_and_can_keep_going(): void
     {
         $parent = Product::query()->where('sku', 'ip16')->sole()->category;
