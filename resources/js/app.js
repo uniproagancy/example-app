@@ -262,7 +262,7 @@ Alpine.store('cart', {
     items: {},
     qty(id) {
         return Object.entries(this.items)
-            .filter(([key]) => key === String(id) || key.startsWith(`${id}:`))
+            .filter(([key]) => key === String(id) || key.startsWith(`${id}:`) || key.startsWith(`${id}+`))
             .reduce((sum, [, quantity]) => sum + quantity, 0);
     },
 });
@@ -539,6 +539,7 @@ const money = (amount) => `${Math.round(amount).toLocaleString('en-US').replace(
 Alpine.data('productPage', (config) => ({
     ...config,
     qty: 1,
+    picked: [],
     image: 0,
     zoom: false,
     showBar: false,
@@ -573,8 +574,11 @@ Alpine.data('productPage', (config) => ({
     get unitOld() {
         return this.storageOption?.price != null ? this.storageOption.old : this.baseOld;
     },
+    get servicesPrice() {
+        return (this.services ?? []).filter((service) => this.picked.includes(service.id)).reduce((sum, service) => sum + service.price, 0);
+    },
     get total() {
-        return this.unitPrice * this.qty;
+        return (this.unitPrice + this.servicesPrice) * this.qty;
     },
     get variantLabel() {
         return [this.colorOption?.label, this.storageOption?.label].filter(Boolean).join(' · ');
@@ -593,7 +597,7 @@ Alpine.data('productPage', (config) => ({
         this.image = (this.image + step + this.images) % this.images;
     },
     add() {
-        Livewire.dispatch('cart-add', { id: this.id, qty: this.qty, options: this.optionIds() });
+        Livewire.dispatch('cart-add', { id: this.id, qty: this.qty, options: this.optionIds(), services: this.picked });
         this.qty = 1;
     },
 }));

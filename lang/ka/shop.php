@@ -115,6 +115,10 @@ return [
         'view' => 'კალათის ნახვა',
     ],
 
+    'services' => [
+        'line' => ':name (+:price)',
+    ],
+
     'favorites_added' => 'დაემატა რჩეულებში',
     'favorites_removed' => 'წაიშალა რჩეულებიდან',
 

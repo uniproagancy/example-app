@@ -6,6 +6,7 @@ use App\Services\Facebook\Pixel;
 use App\Support\Catalog;
 use App\Support\CategoryTree;
 use App\Support\Locales;
+use App\Support\ProductServices;
 use App\Support\RecentlyViewed;
 use App\Support\Seo;
 use App\Support\Site;
@@ -102,6 +103,7 @@ new class extends Component
             'similar' => $product ? Catalog::similar($product) : collect(),
             'recentProducts' => RecentlyViewed::products($product['id'] ?? null),
             'variants' => $product ? Catalog::variantSwitchers($product) : [],
+            'services' => $product ? ProductServices::forProduct($product) : [],
         ])->title($product['name'] ?? '');
     }
 
@@ -139,6 +141,7 @@ new class extends Component
         'storages' => $product['storages'],
         'color' => $product['defaultColor'],
         'storage' => $product['defaultStorage'],
+        'services' => collect($services)->map(fn (array $service) => ['id' => $service['id'], 'price' => $service['price']])->all(),
         'images' => $imageCount,
         'selectedLabel' => __('product.selected'),
     ];
@@ -320,7 +323,7 @@ new class extends Component
                     <div class="flex flex-wrap items-baseline gap-3">
                         <span class="font-display text-[clamp(34px,3.4vw,42px)] leading-none font-extrabold tracking-[-1.4px]" data-flow="{{ $product['price'] }}" :data-flow="total">{{ $product['priceLabel'] }}</span>
                         <span x-show="unitOld" @if (! $product['old']) x-cloak @endif class="flex items-baseline gap-3">
-                            <span class="text-[15px] text-subtle line-through" x-text="unitOld ? money(unitOld * qty) : ''">{{ $product['oldLabel'] }}</span>
+                            <span class="text-[15px] text-subtle line-through" x-text="unitOld ? money((unitOld + servicesPrice) * qty) : ''">{{ $product['oldLabel'] }}</span>
                             <span class="h-6 rounded-full bg-[#FDECEC] px-2.5 text-xs leading-6 font-bold text-sale" x-text="unitOld ? '−' + money((unitOld - unitPrice) * qty) : ''">@if ($product['saveLabel'])−{{ $product['saveLabel'] }}@endif</span>
                         </span>
                     </div>
@@ -391,6 +394,26 @@ new class extends Component
                                     <span class="font-display text-sm font-extrabold text-navy">{{ $storageOption['label'] }}</span>
                                     <span class="font-ui text-[11px] font-bold" :class="storage === {{ $index }} ? 'text-brand' : 'text-subtle'" x-text="storageDiff(storages[{{ $index }}])"></span>
                                 </button>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+
+                @if ($product['inStock'] && $services)
+                    <div class="flex flex-col gap-3">
+                        <span class="text-xs font-bold tracking-[0.4px] text-subtle uppercase">{{ __('product.services') }}</span>
+                        <div class="flex flex-col gap-2">
+                            @foreach ($services as $service)
+                                <label wire:key="service-{{ $service['id'] }}" class="flex cursor-pointer items-center gap-3 rounded-[14px] border-[1.5px] px-3.5 py-3 transition hover:border-brand" :class="picked.includes({{ $service['id'] }}) ? 'border-brand bg-[#F2F7FF]' : 'border-line-mid bg-white'">
+                                    <input type="checkbox" value="{{ $service['id'] }}" x-model.number="picked" class="size-[18px] shrink-0 rounded accent-brand">
+                                    <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                                        <span class="font-ui text-sm font-bold text-navy">{{ $service['name'] }}</span>
+                                        @if ($service['description'])
+                                            <span class="text-xs text-muted">{{ $service['description'] }}</span>
+                                        @endif
+                                    </span>
+                                    <span class="shrink-0 font-display text-sm font-extrabold text-brand">+{{ $service['priceLabel'] }}</span>
+                                </label>
                             @endforeach
                         </div>
                     </div>

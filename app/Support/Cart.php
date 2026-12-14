@@ -26,25 +26,34 @@ class Cart
         session()->forget(self::SESSION_KEY);
     }
 
-    public static function key(int $productId, array $optionIds): string
+    public static function key(int $productId, array $optionIds, array $serviceIds = []): string
     {
-        return $optionIds ? $productId.':'.implode(',', $optionIds) : (string) $productId;
+        $key = $optionIds ? $productId.':'.implode(',', $optionIds) : (string) $productId;
+
+        return $serviceIds ? $key.'+'.implode(',', $serviceIds) : $key;
     }
 
     public static function resolve(string $key): ?array
     {
-        [$productId, $optionPart] = array_pad(explode(':', $key, 2), 2, '');
+        [$productKey, $servicePart] = array_pad(explode('+', $key, 2), 2, '');
+        [$productId, $optionPart] = array_pad(explode(':', $productKey, 2), 2, '');
 
         if (! ctype_digit($productId) || ! ($product = Catalog::find((int) $productId))) {
             return null;
         }
 
         $optionIds = $optionPart === '' ? [] : array_map('intval', explode(',', $optionPart));
+        $serviceIds = $servicePart === '' ? [] : array_map('intval', explode(',', $servicePart));
         $resolved = Catalog::resolveOptions($product, $optionIds);
+        $services = ProductServices::resolve($product, $serviceIds);
 
-        if (static::key($product['id'], $resolved['ids']) !== $key) {
+        if (static::key($product['id'], $resolved['ids'], $services['ids']) !== $key) {
             return null;
         }
+
+        $resolved['labels'] = [...$resolved['labels'], ...$services['labels']];
+        $resolved['price'] += $services['price'];
+        $resolved['services'] = $services['ids'];
 
         return [$product, $resolved];
     }

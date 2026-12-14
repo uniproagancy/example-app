@@ -3,6 +3,7 @@
 use App\Support\Cart;
 use App\Services\Facebook\Pixel;
 use App\Support\Catalog;
+use App\Support\ProductServices;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -19,7 +20,7 @@ new class extends Component
     }
 
     #[On('cart-add')]
-    public function add(int|string $id, int $qty = 1, array $options = []): void
+    public function add(int|string $id, int $qty = 1, array $options = [], array $services = []): void
     {
         $product = Catalog::find($id);
 
@@ -28,20 +29,22 @@ new class extends Component
         }
 
         $resolved = Catalog::resolveOptions($product, array_map('intval', $options));
-        $key = Cart::key($product['id'], $resolved['ids']);
+        $chosenServices = ProductServices::resolve($product, array_map('intval', $services));
+        $key = Cart::key($product['id'], $resolved['ids'], $chosenServices['ids']);
 
         $this->items = Cart::items();
         $this->items[$key] = ($this->items[$key] ?? 0) + max(1, min($qty, Cart::MAX_QUANTITY));
         $this->persist();
 
-        $name = trim($product['name'].($resolved['labels'] ? ', '.implode(', ', $resolved['labels']) : ''));
+        $labels = [...$resolved['labels'], ...$chosenServices['labels']];
+        $name = trim($product['name'].($labels ? ', '.implode(', ', $labels) : ''));
 
         $this->dispatch('toast', message: __('shop.cart_drawer.added', ['name' => $name]), withCart: true);
         $this->dispatch('pixel', app(Pixel::class)->addToCart([
             'id' => $product['id'],
             'brand' => $product['brand'],
             'name' => $product['name'],
-            'price' => (float) $product['price'],
+            'price' => (float) $resolved['price'] + $chosenServices['price'],
             'qty' => $qty,
         ]));
     }
