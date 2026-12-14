@@ -32,15 +32,15 @@ class PageSeeder extends Seeder
             'delivery' => [
                 'ka' => [
                     'title' => 'მიწოდების პირობები',
-                    'intro' => 'შეკვეთას კურიერი მოგიტანს საქართველოს ნებისმიერ ქალაქსა და სოფელში. 100 ₾-ზე მეტ შეკვეთაზე მიწოდება უფასოა.',
-                    'meta_description' => 'ELIO.GE-ს მიწოდების ვადები და ღირებულება: თბილისში 2 სამუშაო დღე, რეგიონებში 3–7 დღე, 100 ₾-დან უფასო მიწოდება.',
+                    'intro' => null,
+                    'meta_description' => 'ELIO.GE-ს მიწოდების ვადები და ღირებულება: თბილისში 2 სამუშაო დღე, რეგიონებში ნივთსა და მდებარეობაზეა დამოკიდებული, 100 ₾-დან უფასო მიწოდება.',
                     'body' => <<<'HTML'
                         <h3>ვადები და ღირებულება</h3>
                         <table>
                             <thead><tr><th>მიმართულება</th><th>ვადა</th><th>ღირებულება</th></tr></thead>
                             <tbody>
                                 <tr><td>თბილისი</td><td>2 სამუშაო დღემდე</td><td>5 ₾</td></tr>
-                                <tr><td>რეგიონები</td><td>3–7 სამუშაო დღე</td><td>5 ₾</td></tr>
+                                <tr><td>რეგიონები</td><td colspan="2">რეგიონში მიწოდება დამოკიდებულია ნივთზე და მდებარეობაზე</td></tr>
                                 <tr><td>100 ₾-ზე მეტი შეკვეთა</td><td>იგივე ვადები</td><td>უფასო</td></tr>
                             </tbody>
                         </table>
@@ -63,15 +63,15 @@ class PageSeeder extends Seeder
                 ],
                 'en' => [
                     'title' => 'Delivery',
-                    'intro' => 'Our courier delivers anywhere in Georgia. Delivery is free on orders over 100 ₾.',
-                    'meta_description' => 'ELIO.GE delivery times and costs: up to 2 working days in Tbilisi, 3–7 days in the regions, free delivery over 100 ₾.',
+                    'intro' => null,
+                    'meta_description' => 'ELIO.GE delivery times and costs: up to 2 working days in Tbilisi, regions depend on the item and location, free delivery over 100 ₾.',
                     'body' => <<<'HTML'
                         <h3>Times and cost</h3>
                         <table>
                             <thead><tr><th>Destination</th><th>Time</th><th>Cost</th></tr></thead>
                             <tbody>
                                 <tr><td>Tbilisi</td><td>Up to 2 working days</td><td>5 ₾</td></tr>
-                                <tr><td>Regions</td><td>3–7 working days</td><td>5 ₾</td></tr>
+                                <tr><td>Regions</td><td colspan="2">Delivery to the regions depends on the item and the location</td></tr>
                                 <tr><td>Orders over 100 ₾</td><td>Same times</td><td>Free</td></tr>
                             </tbody>
                         </table>

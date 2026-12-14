@@ -30,6 +30,9 @@ class TextPagesTest extends TestCase
             ->assertSee('<title>მიწოდების პირობები — ELIO.GE</title>', false)
             ->assertSee('<h3>ვადები და ღირებულება</h3>', false)
             ->assertSee('<td>უფასო</td>', false)
+            ->assertSee('რეგიონში მიწოდება დამოკიდებულია ნივთზე და მდებარეობაზე')
+            ->assertDontSee('3–7 სამუშაო დღე')
+            ->assertDontSee('ნებისმიერ ქალაქსა და სოფელში')
             ->assertSee(url('/ka/info/warranty'), false)
             ->assertDontSee(url('/ka/info/returns'), false)
             ->assertSee(url('/ka/info/terms'), false);

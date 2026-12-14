@@ -34,7 +34,7 @@ class HomeContentSeeder extends Seeder
 
         collect([
             ['icon' => 'delivery', 'title' => ['ka' => 'მიწოდება მთელ საქართველოში', 'en' => 'Delivery across Georgia'], 'text' => ['ka' => 'თბილისში — 2 სამუშაო დღეში', 'en' => 'Tbilisi — within 2 business days']],
-            ['icon' => 'store', 'title' => ['ka' => 'მიწოდება რეგიონებში', 'en' => 'Delivery to the regions'], 'text' => ['ka' => '3–7 სამუშაო დღეში', 'en' => 'Within 3–7 business days']],
+            ['icon' => 'store', 'title' => ['ka' => 'მიწოდება რეგიონებში', 'en' => 'Delivery to the regions'], 'text' => ['ka' => 'დამოკიდებულია ნივთზე და მდებარეობაზე', 'en' => 'Depends on the item and the location']],
             ['icon' => 'warranty', 'title' => ['ka' => 'ოფიციალური გარანტია', 'en' => 'Official warranty'], 'text' => ['ka' => '2 წლამდე ყველა მოწყობილობაზე', 'en' => 'Up to 2 years on every device']],
         ])->each(fn (array $perk, int $index) => Perk::query()->create([...$perk, 'position' => $index + 1]));
 
