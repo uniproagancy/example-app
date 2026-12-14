@@ -166,7 +166,7 @@
                                 <span class="min-w-8 text-center text-sm font-semibold text-gray-950 dark:text-white @if ($editable) mx-9 @endif">{{ $line['quantity'] }}</span>
                                 <span class="w-24 text-end text-sm font-bold text-gray-950 dark:text-white">{{ Catalog::money($service['price'] * $line['quantity']) }}</span>
                                 @if ($editable)
-                                    <span class="size-8 shrink-0"></span>
+                                    <x-filament::icon-button icon="heroicon-o-trash" color="danger" size="sm" :label="__('admin.orders.remove_service')" wire:click="removeService('{{ $key }}', {{ $loop->index }})" />
                                 @endif
                             </div>
                         @endforeach

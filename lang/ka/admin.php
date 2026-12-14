@@ -305,6 +305,7 @@ return [
 
     'orders' => [
         'service' => 'სერვისი',
+        'remove_service' => 'სერვისის წაშლა',
         'label' => 'შეკვეთა',
         'plural' => 'შეკვეთები',
         'number' => 'ნომერი',

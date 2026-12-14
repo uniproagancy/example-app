@@ -199,6 +199,18 @@ class ProductServicesTest extends TestCase
         $this->get($order->invoiceUrl('ka'))
             ->assertOk()
             ->assertSeeInOrder(['JBL Charge 6', '449 ₾', '1 347 ₾', 'დინამიკის მონტაჟი', '180 ₾', '540 ₾']);
+
+        Livewire::test(ViewOrder::class, ['record' => $order->getRouteKey()])
+            ->call('removeService', 'i'.$item->id, 0)
+            ->assertDontSee('დინამიკის მონტაჟი')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $item->refresh();
+        $this->assertNull($item->services);
+        $this->assertEquals(449, (float) $item->unit_price);
+        $this->assertEquals(1347, (float) $item->total);
+        $this->assertEquals(1347, (float) $order->fresh()->total);
     }
 
     public function test_migration_moves_service_labels_out_of_old_order_options(): void

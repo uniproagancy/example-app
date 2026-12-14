@@ -574,6 +574,19 @@ class ViewOrder extends ViewRecord
         }
     }
 
+    public function removeService(string $key, int $index): void
+    {
+        if (! $this->order()->isEditable() || ! isset($this->lines[$key]['services'][$index])) {
+            return;
+        }
+
+        $service = $this->lines[$key]['services'][$index];
+        $this->lines[$key]['price'] = round(max(0, (float) $this->lines[$key]['price'] - (float) $service['price']), 2);
+        unset($this->lines[$key]['services'][$index]);
+        $this->lines[$key]['services'] = array_values($this->lines[$key]['services']);
+        $this->linesChanged = true;
+    }
+
     public function recalculateShipping(): void
     {
         $this->shippingFee = number_format(Cart::shippingFor($this->totals['subtotal']), 2, '.', '');
@@ -695,6 +708,7 @@ class ViewOrder extends ViewRecord
 
         foreach ($this->lines as $line) {
             $values = [
+                'services' => ($line['services'] ?? []) ?: null,
                 'unit_price' => $line['price'],
                 'quantity' => (int) $line['quantity'],
                 'total' => round((float) $line['price'] * (int) $line['quantity'], 2),
