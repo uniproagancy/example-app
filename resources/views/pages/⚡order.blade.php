@@ -127,7 +127,7 @@ new class extends Component
                     </span>
                     <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span class="truncate text-sm font-bold text-navy">{{ $item->name }}</span>
-                        <span class="text-xs text-muted">{{ $item->quantity }} × {{ Catalog::money($item->unit_price) }}@if ($item->options) · {{ implode(' · ', (array) $item->options) }}@endif</span>
+                        <span class="text-xs text-muted">{{ $item->quantity }} × {{ Catalog::money($item->productUnitPrice()) }}@if ($item->options) · {{ implode(' · ', (array) $item->options) }}@endif</span>
                         @if ($order->warrantyIssued())
                             <span class="inline-flex items-center gap-1 text-xs font-semibold text-[#14804A]">
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
@@ -135,8 +135,20 @@ new class extends Component
                             </span>
                         @endif
                     </span>
-                    <span class="font-display text-sm font-extrabold">{{ Catalog::money($item->total) }}</span>
+                    <span class="font-display text-sm font-extrabold">{{ Catalog::money($item->productTotal()) }}</span>
                 </div>
+                @foreach ($item->serviceLines() as $service)
+                    <div wire:key="order-item-{{ $item->id }}-service-{{ $loop->index }}" class="flex items-center gap-3 border-t border-dashed border-line-soft py-2.5">
+                        <span class="grid size-14 shrink-0 place-items-center rounded-[14px] bg-[#F2F7FF] text-brand">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>
+                        </span>
+                        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span class="truncate text-sm font-bold text-navy">{{ $service['name'] }}</span>
+                            <span class="text-xs text-muted">{{ $service['quantity'] }} × {{ Catalog::money($service['price']) }}</span>
+                        </span>
+                        <span class="font-display text-sm font-extrabold">{{ Catalog::money($service['total']) }}</span>
+                    </div>
+                @endforeach
             @endforeach
         </div>
 

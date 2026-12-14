@@ -304,6 +304,7 @@ return [
     ],
 
     'orders' => [
+        'service' => 'სერვისი',
         'label' => 'შეკვეთა',
         'plural' => 'შეკვეთები',
         'number' => 'ნომერი',

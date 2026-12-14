@@ -2,19 +2,21 @@
 
 namespace App\Models;
 
+use App\Support\Catalog;
 use App\Support\Warranty;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
-#[Fillable(['order_id', 'product_id', 'name', 'options', 'unit_price', 'quantity', 'total', 'warranty_months', 'serial_number', 'serial_photo', 'supplier_ordered_at', 'supplier_ordered_by', 'pickup_warehouse', 'pickup_address', 'pickup_note', 'picked_up_at', 'picked_up_by'])]
+#[Fillable(['order_id', 'product_id', 'name', 'options', 'services', 'unit_price', 'quantity', 'total', 'warranty_months', 'serial_number', 'serial_photo', 'supplier_ordered_at', 'supplier_ordered_by', 'pickup_warehouse', 'pickup_address', 'pickup_note', 'picked_up_at', 'picked_up_by'])]
 class OrderItem extends Model
 {
     protected function casts(): array
     {
         return [
             'options' => 'array',
+            'services' => 'array',
             'unit_price' => 'decimal:2',
             'quantity' => 'integer',
             'total' => 'decimal:2',
@@ -49,6 +51,44 @@ class OrderItem extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /**
+     * @return array<int, array{name: string, price: float, quantity: int, total: float}>
+     */
+    public function serviceLines(): array
+    {
+        return collect($this->services ?? [])
+            ->filter(fn ($service) => is_array($service) && filled($service['name'] ?? null))
+            ->map(fn (array $service) => [
+                'name' => (string) $service['name'],
+                'price' => (float) ($service['price'] ?? 0),
+                'quantity' => (int) $this->quantity,
+                'total' => round((float) ($service['price'] ?? 0) * (int) $this->quantity, 2),
+            ])
+            ->values()
+            ->all();
+    }
+
+    public function productUnitPrice(): float
+    {
+        return round((float) $this->unit_price - collect($this->serviceLines())->sum('price'), 2);
+    }
+
+    public function productTotal(): float
+    {
+        return round($this->productUnitPrice() * (int) $this->quantity, 2);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function describedOptions(): array
+    {
+        return [
+            ...array_values((array) $this->options),
+            ...collect($this->serviceLines())->map(fn (array $service) => __('shop.services.line', ['name' => $service['name'], 'price' => Catalog::money($service['price'])]))->all(),
+        ];
     }
 
     public function warrantyMonths(): int

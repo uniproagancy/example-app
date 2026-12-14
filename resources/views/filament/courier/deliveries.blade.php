@@ -94,8 +94,8 @@
                                 <div class="flex items-start justify-between gap-3">
                                     <div class="flex flex-col">
                                         <span class="font-medium text-gray-950 dark:text-white">{{ $item->name }}</span>
-                                        @if ($item->options)
-                                            <span class="text-xs text-gray-500 dark:text-gray-400">{{ implode(', ', (array) $item->options) }}</span>
+                                        @if ($item->describedOptions())
+                                            <span class="text-xs text-gray-500 dark:text-gray-400">{{ implode(', ', $item->describedOptions()) }}</span>
                                         @endif
                                     </div>
                                     <div class="flex shrink-0 items-center gap-2">

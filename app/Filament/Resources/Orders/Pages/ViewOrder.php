@@ -188,6 +188,7 @@ class ViewOrder extends ViewRecord
                 'product_id' => $item->product_id,
                 'name' => $item->name,
                 'options' => $item->options,
+                'services' => collect($item->serviceLines())->map(fn (array $service) => ['name' => $service['name'], 'price' => $service['price']])->all(),
                 'price' => (float) $item->unit_price,
                 'quantity' => $item->quantity,
             ]])
@@ -539,6 +540,7 @@ class ViewOrder extends ViewRecord
                 'product_id' => $product->id,
                 'name' => $product->kaTranslation?->name ?? $product->sku,
                 'options' => null,
+                'services' => [],
                 'price' => $this->priceOf($product),
                 'quantity' => 1,
             ];

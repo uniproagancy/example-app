@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\Cart;
+use App\Support\Catalog;
 use App\Support\Locales;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -80,7 +81,7 @@ class AbandonedCart extends Model
             'lines' => collect($lines)->map(fn (array $line) => [
                 'id' => $line['id'],
                 'name' => $line['name'],
-                'options' => $line['options'] ?? [],
+                'options' => [...($line['options'] ?? []), ...collect($line['services'] ?? [])->map(fn (array $service) => __('shop.services.line', ['name' => $service['name'], 'price' => Catalog::money($service['price'])]))->all()],
                 'price' => (float) $line['price'],
                 'quantity' => (int) $line['quantity'],
             ])->all(),

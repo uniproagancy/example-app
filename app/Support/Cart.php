@@ -51,9 +51,9 @@ class Cart
             return null;
         }
 
-        $resolved['labels'] = [...$resolved['labels'], ...$services['labels']];
         $resolved['price'] += $services['price'];
-        $resolved['services'] = $services['ids'];
+        $resolved['services'] = $services['items'];
+        $resolved['serviceLabels'] = $services['labels'];
 
         return [$product, $resolved];
     }
@@ -72,8 +72,9 @@ class Cart
                     'key' => (string) $key,
                     'id' => $product['id'],
                     'name' => $product['name'],
-                    'variant' => implode(' · ', $resolved['labels']),
+                    'variant' => implode(' · ', [...$resolved['labels'], ...$resolved['serviceLabels']]),
                     'options' => $resolved['labels'],
+                    'services' => $resolved['services'],
                     'url' => $product['url'],
                     'image' => $product['image'],
                     'icon' => $product['cat'],

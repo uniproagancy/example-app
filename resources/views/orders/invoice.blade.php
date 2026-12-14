@@ -152,6 +152,7 @@
                     </thead>
                     <tbody>
                         @foreach ($lines as $item)
+                            @php($itemServices = $item instanceof App\Models\OrderItem ? $item->serviceLines() : [])
                             <tr>
                                 <td>{{ $loop->iteration }}</td>
                                 <td>
@@ -164,9 +165,18 @@
                                     @endif
                                 </td>
                                 <td class="num">{{ $item->quantity }}</td>
-                                <td class="num">{{ Catalog::money($item->unit_price) }}</td>
-                                <td class="num">{{ Catalog::money($item->total) }}</td>
+                                <td class="num">{{ Catalog::money($itemServices ? $item->productUnitPrice() : $item->unit_price) }}</td>
+                                <td class="num">{{ Catalog::money($itemServices ? $item->productTotal() : $item->total) }}</td>
                             </tr>
+                            @foreach ($itemServices as $service)
+                                <tr>
+                                    <td></td>
+                                    <td>{{ $service['name'] }}</td>
+                                    <td class="num">{{ $service['quantity'] }}</td>
+                                    <td class="num">{{ Catalog::money($service['price']) }}</td>
+                                    <td class="num">{{ Catalog::money($service['total']) }}</td>
+                                </tr>
+                            @endforeach
                         @endforeach
                     </tbody>
                 </table>

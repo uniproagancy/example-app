@@ -96,7 +96,10 @@
                 <div class="-mx-6 divide-y divide-gray-100 border-y border-gray-100 dark:divide-white/5 dark:border-white/5">
                     @forelse ($lines as $key => $line)
                         @php($product = $this->lineProducts->get($line['product_id']))
-                        <div wire:key="line-{{ $key }}" class="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 py-3">
+                        @php($lineServices = $line['services'] ?? [])
+                        @php($productPrice = (float) $line['price'] - collect($lineServices)->sum('price'))
+                        <div wire:key="line-{{ $key }}">
+                        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 py-3">
                             @if ($image = $this->imageOf($product))
                                 <img src="{{ $image }}" alt="" class="size-12 shrink-0 rounded-lg bg-white object-contain ring-1 ring-gray-950/5" loading="lazy">
                             @else
@@ -132,7 +135,7 @@
                                 @endif
                             </div>
 
-                            <span class="w-24 text-end text-sm text-gray-600 dark:text-gray-300">{{ Catalog::money($line['price']) }}</span>
+                            <span class="w-24 text-end text-sm text-gray-600 dark:text-gray-300">{{ Catalog::money($productPrice) }}</span>
 
                             <div class="flex items-center gap-1">
                                 @if ($editable)
@@ -144,11 +147,29 @@
                                 @endif
                             </div>
 
-                            <span class="w-24 text-end text-sm font-bold text-gray-950 dark:text-white">{{ Catalog::money($line['price'] * $line['quantity']) }}</span>
+                            <span class="w-24 text-end text-sm font-bold text-gray-950 dark:text-white">{{ Catalog::money($productPrice * $line['quantity']) }}</span>
 
                             @if ($editable)
                                 <x-filament::icon-button icon="heroicon-o-trash" color="danger" size="sm" :label="__('admin.orders.remove')" wire:click="remove('{{ $key }}')" />
                             @endif
+                        </div>
+                        @foreach ($lineServices as $service)
+                            <div wire:key="line-{{ $key }}-service-{{ $loop->index }}" class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-dashed border-gray-100 px-6 py-2.5 dark:border-white/5">
+                                <span class="grid size-12 shrink-0 place-items-center rounded-lg bg-primary-50 text-primary-600 dark:bg-primary-500/10 dark:text-primary-400">
+                                    <x-filament::icon icon="heroicon-o-wrench-screwdriver" class="size-5" />
+                                </span>
+                                <div class="min-w-0 flex-1">
+                                    <span class="block truncate text-sm font-semibold text-gray-950 dark:text-white">{{ $service['name'] }}</span>
+                                    <span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('admin.orders.service') }}</span>
+                                </div>
+                                <span class="w-24 text-end text-sm text-gray-600 dark:text-gray-300">{{ Catalog::money($service['price']) }}</span>
+                                <span class="min-w-8 text-center text-sm font-semibold text-gray-950 dark:text-white @if ($editable) mx-9 @endif">{{ $line['quantity'] }}</span>
+                                <span class="w-24 text-end text-sm font-bold text-gray-950 dark:text-white">{{ Catalog::money($service['price'] * $line['quantity']) }}</span>
+                                @if ($editable)
+                                    <span class="size-8 shrink-0"></span>
+                                @endif
+                            </div>
+                        @endforeach
                         </div>
                     @empty
                         <p class="px-6 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{{ __('admin.orders.needs_item') }}</p>

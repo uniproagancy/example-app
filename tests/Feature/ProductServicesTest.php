@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Resources\Orders\Pages\ViewOrder;
 use App\Filament\Resources\ProductServices\Pages\ManageProductServices;
 use App\Models\Category;
 use App\Models\Order;
@@ -80,7 +81,9 @@ class ProductServicesTest extends TestCase
 
         $this->assertEquals((float) $speaker->price + 150, $line['price']);
         $this->assertEquals(((float) $speaker->price + 150) * 2, $line['subtotal']);
-        $this->assertSame(['დინამიკის მონტაჟი (+150 ₾)'], $line['options']);
+        $this->assertSame([], $line['options']);
+        $this->assertSame([['name' => 'დინამიკის მონტაჟი', 'price' => 150.0]], $line['services']);
+        $this->assertSame('დინამიკის მონტაჟი (+150 ₾)', $line['variant']);
 
         $service->update(['is_active' => false]);
 
@@ -109,7 +112,9 @@ class ProductServicesTest extends TestCase
 
         $this->assertEquals((float) $speaker->price + 150, (float) $item->unit_price);
         $this->assertEquals(((float) $speaker->price + 150) * 2, (float) $item->total);
-        $this->assertSame(['დინამიკის მონტაჟი (+150 ₾)'], $item->options);
+        $this->assertNull($item->options);
+        $this->assertSame([['name' => 'დინამიკის მონტაჟი', 'price' => 150.0, 'quantity' => 2, 'total' => 300.0]], $item->serviceLines());
+        $this->assertEquals((float) $speaker->price, $item->productUnitPrice());
     }
 
     public function test_quick_order_includes_the_chosen_service(): void
@@ -131,7 +136,9 @@ class ProductServicesTest extends TestCase
 
         $this->assertEquals(((float) $speaker->price + 150) * 2, (float) $order->total);
         $this->assertEquals((float) $speaker->price + 150, (float) $item->unit_price);
-        $this->assertSame(['დინამიკის მონტაჟი (+150 ₾)'], $item->options);
+        $this->assertNull($item->options);
+        $this->assertSame([['name' => 'დინამიკის მონტაჟი', 'price' => 150.0, 'quantity' => 2, 'total' => 300.0]], $item->serviceLines());
+        $this->assertEquals((float) $speaker->price, $item->productUnitPrice());
     }
 
     public function test_a_product_listed_in_a_price_row_gets_that_price(): void
@@ -158,6 +165,60 @@ class ProductServicesTest extends TestCase
 
         $this->assertSame([], ProductServices::forProduct(Catalog::find($other->id)), 'Without a base price the service shows only on listed products.');
         $this->assertCount(1, ProductServices::forProduct(Catalog::find($speaker->id)));
+    }
+
+    public function test_admin_order_and_invoice_show_the_service_as_its_own_row(): void
+    {
+        $this->refreshApplicationWithLocale('ka');
+        $admin = User::factory()->admin()->create();
+        $speaker = Product::query()->where('sku', 'jbl')->first();
+        $order = Order::query()->create([
+            'number' => 'EL-654321', 'status' => 'new', 'source' => 'checkout', 'first_name' => 'Nino', 'phone' => '555000000',
+            'email' => 'nino@example.com', 'payment_method' => 'cash', 'subtotal' => 1258, 'discount' => 0, 'shipping' => 0,
+            'total' => 1258, 'locale' => 'ka', 'user_id' => $admin->id,
+        ]);
+        $order->items()->create([
+            'product_id' => $speaker->id, 'name' => 'JBL Charge 6', 'services' => [['name' => 'დინამიკის მონტაჟი', 'price' => 180]],
+            'unit_price' => 629, 'quantity' => 2, 'total' => 1258,
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($admin);
+
+        Livewire::test(ViewOrder::class, ['record' => $order->getRouteKey()])
+            ->assertSeeInOrder(['JBL Charge 6', '449 ₾', '898 ₾', 'დინამიკის მონტაჟი', '180 ₾', '360 ₾', '1 258 ₾'])
+            ->call('increment', 'i'.$order->items()->value('id'))
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $item = $order->items()->sole();
+        $this->assertSame(3, $item->quantity);
+        $this->assertSame([['name' => 'დინამიკის მონტაჟი', 'price' => 180]], $item->services);
+        $this->assertEquals(1887, (float) $order->fresh()->total);
+
+        $this->get($order->invoiceUrl('ka'))
+            ->assertOk()
+            ->assertSeeInOrder(['JBL Charge 6', '449 ₾', '1 347 ₾', 'დინამიკის მონტაჟი', '180 ₾', '540 ₾']);
+    }
+
+    public function test_migration_moves_service_labels_out_of_old_order_options(): void
+    {
+        $this->installation();
+        $order = Order::query()->create([
+            'number' => 'EL-111111', 'status' => 'new', 'source' => 'quick', 'first_name' => 'Nino', 'phone' => '555000000',
+            'payment_method' => 'cash', 'subtotal' => 629, 'discount' => 0, 'shipping' => 0, 'total' => 629, 'locale' => 'ka',
+        ]);
+        $item = $order->items()->create([
+            'product_id' => Product::query()->where('sku', 'jbl')->value('id'), 'name' => 'JBL Charge 6',
+            'options' => ['შავი', 'დინამიკის მონტაჟი (+1 180 ₾)', 'სხვა (+5 ₾)'], 'unit_price' => 1629, 'quantity' => 1, 'total' => 1629,
+        ]);
+        $migration = require database_path('migrations/2026_12_15_000057_add_services_to_order_items.php');
+        $migration->down();
+        $migration->up();
+
+        $item->refresh();
+        $this->assertSame(['შავი', 'სხვა (+5 ₾)'], $item->options);
+        $this->assertSame([['name' => 'დინამიკის მონტაჟი', 'price' => 1180]], $item->services);
     }
 
     public function test_admin_creates_a_service_for_categories(): void

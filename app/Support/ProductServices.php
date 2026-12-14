@@ -88,7 +88,7 @@ class ProductServices
 
     /**
      * @param  array<int, int>  $serviceIds
-     * @return array{ids: array<int, int>, labels: array<int, string>, price: float}
+     * @return array{ids: array<int, int>, labels: array<int, string>, items: array<int, array{name: string, price: float}>, price: float}
      */
     public static function resolve(array $product, array $serviceIds): array
     {
@@ -99,6 +99,7 @@ class ProductServices
 
         return [
             'ids' => $chosen->pluck('id')->all(),
+            'items' => $chosen->map(fn (array $service) => ['name' => $service['name'], 'price' => $service['price']])->all(),
             'labels' => $chosen->map(fn (array $service) => __('shop.services.line', ['name' => $service['name'], 'price' => $service['priceLabel']]))->all(),
             'price' => (float) $chosen->sum('price'),
         ];

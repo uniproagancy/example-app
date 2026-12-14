@@ -256,6 +256,7 @@ new class extends Component
                 'product_id' => $line['id'],
                 'name' => $line['name'],
                 'options' => $line['options'] ?: null,
+                'services' => $line['services'] ?: null,
                 'unit_price' => $line['price'],
                 'quantity' => $line['quantity'],
                 'total' => $line['subtotal'],

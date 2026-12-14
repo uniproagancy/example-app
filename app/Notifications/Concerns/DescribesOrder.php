@@ -12,7 +12,7 @@ trait DescribesOrder
     protected function itemLines(Order $order): array
     {
         return $order->items->map(function (OrderItem $item): string {
-            $options = $item->options ? ' ('.implode(', ', (array) $item->options).')' : '';
+            $options = $item->describedOptions() ? ' ('.implode(', ', $item->describedOptions()).')' : '';
 
             return '• '.$item->name.$options.' × '.$item->quantity.' — '.Catalog::money($item->total);
         })->all();

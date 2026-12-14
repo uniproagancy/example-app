@@ -103,9 +103,18 @@
                                 @endif
                             </td>
                             <td class="num">{{ $item->quantity }}</td>
-                            <td class="num">{{ App\Support\Catalog::money($item->unit_price) }}</td>
-                            <td class="num">{{ App\Support\Catalog::money($item->total) }}</td>
+                            <td class="num">{{ App\Support\Catalog::money($item->productUnitPrice()) }}</td>
+                            <td class="num">{{ App\Support\Catalog::money($item->productTotal()) }}</td>
                         </tr>
+                        @foreach ($item->serviceLines() as $service)
+                            <tr>
+                                <td></td>
+                                <td>{{ $service['name'] }}</td>
+                                <td class="num">{{ $service['quantity'] }}</td>
+                                <td class="num">{{ App\Support\Catalog::money($service['price']) }}</td>
+                                <td class="num">{{ App\Support\Catalog::money($service['total']) }}</td>
+                            </tr>
+                        @endforeach
                     @endforeach
                 </tbody>
             </table>

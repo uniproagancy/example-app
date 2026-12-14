@@ -72,12 +72,11 @@ new class extends Component
         $quantity = max(1, min($quantity, 10, $product['stock']));
         $resolved = Catalog::resolveOptions($product, array_map('intval', $options));
         $chosenServices = ProductServices::resolve($product, array_map('intval', $services));
-        $resolved['labels'] = [...$resolved['labels'], ...$chosenServices['labels']];
         $resolved['price'] += $chosenServices['price'];
 
         $total = $resolved['price'] * $quantity;
 
-        $order = DB::transaction(function () use ($product, $resolved, $quantity, $total): Order {
+        $order = DB::transaction(function () use ($product, $resolved, $chosenServices, $quantity, $total): Order {
             $order = Order::query()->create([
                 'number' => Order::generateNumber(),
                 'user_id' => auth()->user()?->id,
@@ -99,6 +98,7 @@ new class extends Component
                 'product_id' => $product['id'],
                 'name' => $product['name'],
                 'options' => $resolved['labels'] ?: null,
+                'services' => $chosenServices['items'] ?: null,
                 'unit_price' => $resolved['price'],
                 'quantity' => $quantity,
                 'total' => $total,

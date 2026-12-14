@@ -357,8 +357,8 @@ new class extends Component
                                         @else
                                             <span class="line-clamp-2 font-semibold">{{ $item->name }}</span>
                                         @endif
-                                        @if ($item->options)
-                                            <span class="text-xs text-subtle">{{ implode(' · ', $item->options) }}</span>
+                                        @if ($item->describedOptions())
+                                            <span class="text-xs text-subtle">{{ implode(' · ', $item->describedOptions()) }}</span>
                                         @endif
                                         @if ($order->warrantyIssued())
                                             <span class="text-xs font-semibold text-[#14804A]">{{ __('warranty.open') }}: {{ $item->warrantyLabel() }}@if ($ends = $item->warrantyEndsAt()) · {{ __('warranty.until', ['date' => $ends->format('d.m.Y')]) }}@endif</span>
