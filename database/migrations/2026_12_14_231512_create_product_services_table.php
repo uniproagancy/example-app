@@ -12,9 +12,19 @@ return new class extends Migration
             $table->id();
             $table->json('name');
             $table->json('description')->nullable();
-            $table->decimal('price', 10, 2);
+            $table->decimal('price', 10, 2)->nullable();
             $table->unsignedInteger('position')->default(0);
             $table->boolean('is_active')->default(true);
+            $table->timestamps();
+        });
+
+        Schema::create('product_service_prices', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('product_service_id')->constrained()->cascadeOnDelete();
+            $table->string('label');
+            $table->decimal('price', 10, 2);
+            $table->json('product_ids')->nullable();
+            $table->unsignedInteger('position')->default(0);
             $table->timestamps();
         });
 
@@ -28,6 +38,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('category_product_service');
+        Schema::dropIfExists('product_service_prices');
         Schema::dropIfExists('product_services');
     }
 };

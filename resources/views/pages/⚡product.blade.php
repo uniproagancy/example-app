@@ -407,7 +407,7 @@ new class extends Component
                                 <label wire:key="service-{{ $service['id'] }}" class="flex cursor-pointer items-center gap-3 rounded-[14px] border-[1.5px] px-3.5 py-3 transition hover:border-brand" :class="picked.includes({{ $service['id'] }}) ? 'border-brand bg-[#F2F7FF]' : 'border-line-mid bg-white'">
                                     <input type="checkbox" value="{{ $service['id'] }}" x-model.number="picked" class="size-[18px] shrink-0 rounded accent-brand">
                                     <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                                        <span class="font-ui text-sm font-bold text-navy">{{ $service['name'] }}</span>
+                                        <span class="font-ui text-sm font-bold text-navy">{{ $service['name'] }}@if ($service['tier']) <span class="font-semibold text-muted">· {{ $service['tier'] }}</span>@endif</span>
                                         @if ($service['description'])
                                             <span class="text-xs text-muted">{{ $service['description'] }}</span>
                                         @endif

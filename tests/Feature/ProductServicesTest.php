@@ -112,6 +112,32 @@ class ProductServicesTest extends TestCase
         $this->assertSame(['დინამიკის მონტაჟი (+150 ₾)'], $item->options);
     }
 
+    public function test_a_product_listed_in_a_price_row_gets_that_price(): void
+    {
+        $this->refreshApplicationWithLocale('ka');
+        $service = $this->installation();
+        $speaker = Product::query()->where('sku', 'jbl')->first();
+        $service->prices()->create(['label' => '12000 BTU', 'price' => 180, 'product_ids' => [(string) $speaker->id]]);
+
+        $offered = collect(ProductServices::forProduct(Catalog::find($speaker->id)))->sole();
+
+        $this->assertEquals(180, $offered['price']);
+        $this->assertSame('12000 BTU', $offered['tier']);
+
+        $this->get(Catalog::find($speaker->id)['url'])->assertSee('12000 BTU')->assertSee('+180 ₾');
+
+        session(['cart' => [$speaker->id.'+'.$service->id => 2]]);
+        $line = collect(Cart::lines(Cart::items()))->sole();
+
+        $this->assertEquals(((float) $speaker->price + 180) * 2, $line['subtotal']);
+
+        $service->update(['price' => null]);
+        $other = Product::query()->whereIn('category_id', ProductServices::categoryScope([Category::query()->where('code', 'tv')->value('id')]))->whereKeyNot($speaker->id)->first();
+
+        $this->assertSame([], ProductServices::forProduct(Catalog::find($other->id)), 'Without a base price the service shows only on listed products.');
+        $this->assertCount(1, ProductServices::forProduct(Catalog::find($speaker->id)));
+    }
+
     public function test_admin_creates_a_service_for_categories(): void
     {
         Filament::setCurrentPanel(Filament::getPanel('admin'));
@@ -123,6 +149,9 @@ class ProductServicesTest extends TestCase
                 'name' => ['ka' => 'კონდიციონერის მონტაჟი'],
                 'price' => 150,
                 'categories' => [$tv],
+                'prices' => [
+                    ['label' => '12000 BTU', 'price' => 180, 'product_ids' => [Product::query()->where('sku', 'jbl')->value('id')]],
+                ],
                 'is_active' => true,
             ])
             ->assertHasNoActionErrors();
@@ -131,6 +160,8 @@ class ProductServicesTest extends TestCase
 
         $this->assertSame('კონდიციონერის მონტაჟი', $service->name['ka']);
         $this->assertSame([$tv], $service->categories()->pluck('categories.id')->all());
+        $this->assertSame(['12000 BTU'], $service->prices()->pluck('label')->all());
+        $this->assertSame(180.0, collect(ProductServices::forProduct(Catalog::find(Product::query()->where('sku', 'jbl')->value('id'))))->value('price'));
         $this->assertSame('კონდიციონერის მონტაჟი', collect(ProductServices::forProduct(Catalog::find(Product::query()->where('sku', 'jbl')->value('id'))))->value('name'));
     }
 }

@@ -7,6 +7,7 @@ use App\Filament\Support\AdminOnly;
 use App\Filament\Support\CategoryOptions;
 use App\Filament\Support\HasAdminLabels;
 use App\Filament\Support\Localized;
+use App\Models\Product;
 use App\Models\ProductService;
 use App\Support\Catalog;
 use App\Support\ProductServices;
@@ -15,15 +16,18 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class ProductServiceResource extends Resource
 {
@@ -60,8 +64,7 @@ class ProductServiceResource extends Resource
                 ->numeric()
                 ->minValue(0)
                 ->maxValue(99999)
-                ->suffix('₾')
-                ->required(),
+                ->suffix('₾'),
             Select::make('categories')
                 ->label(__('admin.product_services.categories'))
                 ->helperText(__('admin.product_services.categories_help'))
@@ -75,10 +78,91 @@ class ProductServiceResource extends Resource
                     ProductServices::flush();
                 })
                 ->dehydrated(false),
+            Repeater::make('prices')
+                ->label(__('admin.product_services.prices'))
+                ->helperText(__('admin.product_services.prices_help'))
+                ->relationship('prices')
+                ->orderColumn('position')
+                ->addActionLabel(__('admin.product_services.add_price'))
+                ->defaultItems(0)
+                ->collapsible()
+                ->columnSpanFull()
+                ->itemLabel(fn (array $state) => filled($state['label'] ?? null) ? $state['label'].(filled($state['price'] ?? null) ? ' — '.Catalog::money((float) $state['price']) : '') : null)
+                ->columns(2)
+                ->schema([
+                    TextInput::make('label')
+                        ->label(__('admin.product_services.price_label'))
+                        ->placeholder(__('admin.product_services.price_label_placeholder'))
+                        ->required()
+                        ->maxLength(80),
+                    TextInput::make('price')
+                        ->label(__('admin.product_services.price'))
+                        ->numeric()
+                        ->minValue(0)
+                        ->maxValue(99999)
+                        ->suffix('₾')
+                        ->required(),
+                    Select::make('product_ids')
+                        ->label(__('admin.product_services.products'))
+                        ->helperText(__('admin.product_services.products_help'))
+                        ->multiple()
+                        ->searchable()
+                        ->options(fn (Get $get) => static::productOptions($get('../../categories')))
+                        ->getSearchResultsUsing(fn (string $search, Get $get) => static::productOptions($get('../../categories'), $search))
+                        ->getOptionLabelsUsing(fn (array $values) => static::productLabels($values))
+                        ->columnSpanFull(),
+                ]),
             Toggle::make('is_active')
                 ->label(__('admin.common.is_active'))
                 ->default(true),
         ]);
+    }
+
+    /**
+     * @param  array<int, int|string>|null  $categoryIds
+     * @return array<int, string>
+     */
+    public static function productOptions(?array $categoryIds, ?string $search = null): array
+    {
+        $scope = ProductServices::categoryScope($categoryIds);
+
+        if ($scope === []) {
+            return [];
+        }
+
+        $search = trim((string) $search);
+
+        return Product::query()
+            ->with('kaTranslation')
+            ->whereIn('category_id', $scope)
+            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
+                ->where('sku', 'like', "%{$search}%")
+                ->orWhereHas('translations', fn (Builder $query) => $query->where('name', 'like', "%{$search}%"))))
+            ->orderByDesc('is_active')
+            ->orderBy('id')
+            ->limit(200)
+            ->get()
+            ->mapWithKeys(fn (Product $product) => [$product->id => static::productLabel($product)])
+            ->all();
+    }
+
+    /**
+     * @param  array<int, int|string>  $ids
+     * @return array<int, string>
+     */
+    public static function productLabels(array $ids): array
+    {
+        return Product::query()
+            ->with('kaTranslation')
+            ->whereKey($ids)
+            ->get()
+            ->mapWithKeys(fn (Product $product) => [$product->id => static::productLabel($product)])
+            ->all();
+    }
+
+    protected static function productLabel(Product $product): string
+    {
+        return ($product->kaTranslation?->name ?? $product->sku).' · '.Catalog::money($product->price);
     }
 
     public static function table(Table $table): Table
@@ -86,7 +170,7 @@ class ProductServiceResource extends Resource
         return $table
             ->defaultSort('position')
             ->reorderable('position')
-            ->modifyQueryUsing(fn ($query) => $query->with('categories:id'))
+            ->modifyQueryUsing(fn ($query) => $query->with(['categories:id', 'prices']))
             ->columns([
                 TextColumn::make('name')
                     ->label(__('admin.product_services.name'))
@@ -94,7 +178,11 @@ class ProductServiceResource extends Resource
                     ->description(fn (ProductService $record) => Localized::value($record->description)),
                 TextColumn::make('price')
                     ->label(__('admin.product_services.price'))
-                    ->formatStateUsing(fn ($state) => Catalog::money((float) $state)),
+                    ->state(fn (ProductService $record) => collect([
+                        $record->price === null ? null : Catalog::money((float) $record->price),
+                        ...$record->prices->map(fn ($tier) => $tier->label.': '.Catalog::money((float) $tier->price)),
+                    ])->filter()->values()->all())
+                    ->listWithLineBreaks(),
                 TextColumn::make('categories')
                     ->label(__('admin.product_services.categories'))
                     ->state(fn (ProductService $record) => $record->categories->map(fn ($category) => CategoryOptions::paths()[$category->id] ?? null)->filter()->values()->all())

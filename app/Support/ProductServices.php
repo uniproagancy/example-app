@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Http\Middleware\CacheGuestPages;
 use App\Models\ProductService;
+use App\Models\ProductServicePrice;
 use Illuminate\Support\Facades\Cache;
 
 class ProductServices
@@ -17,13 +18,13 @@ class ProductServices
     }
 
     /**
-     * @return array<int, array{id: int, name: array<string, string>, description: array<string, string>, price: float, categories: array<int, int>}>
+     * @return array<int, array{id: int, name: array<string, string>, description: array<string, string>, price: float|null, prices: array<int, array{price: float, label: string}>, categories: array<int, int>}>
      */
     public static function all(): array
     {
         return Cache::rememberForever(self::CACHE_KEY, fn (): array => ProductService::query()
             ->where('is_active', true)
-            ->with('categories:id')
+            ->with(['categories:id', 'prices'])
             ->orderBy('position')
             ->orderBy('id')
             ->get()
@@ -31,7 +32,8 @@ class ProductServices
                 'id' => $service->id,
                 'name' => array_filter((array) $service->name),
                 'description' => array_filter((array) $service->description),
-                'price' => (float) $service->price,
+                'price' => $service->price === null ? null : (float) $service->price,
+                'prices' => static::pricesByProduct($service),
                 'categories' => $service->categories->pluck('id')->map(fn ($id) => (int) $id)->all(),
             ])
             ->filter(fn (array $service) => $service['name'] !== [] && $service['categories'] !== [])
@@ -41,11 +43,12 @@ class ProductServices
 
     /**
      * @param  array{categoryId: int|null}  $product
-     * @return array<int, array{id: int, name: string, description: string|null, price: float, priceLabel: string}>
+     * @return array<int, array{id: int, name: string, description: string|null, tier: string|null, price: float, priceLabel: string}>
      */
     public static function forProduct(array $product): array
     {
         $categoryId = (int) ($product['categoryId'] ?? 0);
+        $productId = (int) ($product['id'] ?? 0);
 
         if ($categoryId === 0) {
             return [];
@@ -61,13 +64,24 @@ class ProductServices
 
         return collect($services)
             ->filter(fn (array $service) => array_intersect($service['categories'], $lineage) !== [])
-            ->map(fn (array $service) => [
-                'id' => $service['id'],
-                'name' => static::localized($service['name']),
-                'description' => static::localized($service['description']) ?: null,
-                'price' => $service['price'],
-                'priceLabel' => Catalog::money($service['price']),
-            ])
+            ->map(function (array $service) use ($productId) {
+                $tier = $service['prices'][$productId] ?? null;
+                $price = $tier['price'] ?? $service['price'];
+
+                if ($price === null) {
+                    return null;
+                }
+
+                return [
+                    'id' => $service['id'],
+                    'name' => static::localized($service['name']),
+                    'description' => static::localized($service['description']) ?: null,
+                    'tier' => $tier['label'] ?? null,
+                    'price' => $price,
+                    'priceLabel' => Catalog::money($price),
+                ];
+            })
+            ->filter()
             ->values()
             ->all();
     }
@@ -88,6 +102,38 @@ class ProductServices
             'labels' => $chosen->map(fn (array $service) => __('shop.services.line', ['name' => $service['name'], 'price' => $service['priceLabel']]))->all(),
             'price' => (float) $chosen->sum('price'),
         ];
+    }
+
+    /**
+     * @return array<int, array{price: float, label: string}>
+     */
+    protected static function pricesByProduct(ProductService $service): array
+    {
+        $prices = [];
+
+        $service->prices->each(function (ProductServicePrice $tier) use (&$prices): void {
+            foreach ($tier->product_ids ?? [] as $productId) {
+                $prices[(int) $productId] ??= ['price' => (float) $tier->price, 'label' => $tier->label];
+            }
+        });
+
+        return $prices;
+    }
+
+    /**
+     * @param  array<int, int|string>|null  $categoryIds
+     * @return array<int, int>
+     */
+    public static function categoryScope(?array $categoryIds): array
+    {
+        $nodes = CategoryTree::nodes();
+
+        return collect($categoryIds ?? [])
+            ->flatMap(fn ($id) => $nodes->get((int) $id)['subtree'] ?? [(int) $id])
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
     }
 
     /**

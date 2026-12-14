@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['name', 'description', 'price', 'position', 'is_active'])]
 class ProductService extends Model
@@ -35,5 +36,10 @@ class ProductService extends Model
     public function categories(): BelongsToMany
     {
         return $this->belongsToMany(Category::class);
+    }
+
+    public function prices(): HasMany
+    {
+        return $this->hasMany(ProductServicePrice::class)->orderBy('position')->orderBy('id');
     }
 }
