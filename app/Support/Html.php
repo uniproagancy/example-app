@@ -88,6 +88,12 @@ class Html
                 continue;
             }
 
+            if (in_array($tag, ['td', 'th'], true) && preg_match('/^([2-9])$/', trim($child->getAttribute('colspan')), $span)) {
+                $html .= "<{$tag} colspan=\"{$span[1]}\">{$inner}</{$tag}>";
+
+                continue;
+            }
+
             $html .= in_array($tag, self::ALLOWED, true) ? "<{$tag}>{$inner}</{$tag}>" : $inner;
         }
 

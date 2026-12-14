@@ -53,4 +53,29 @@ class DeliveryPageRegionsMigrationTest extends TestCase
         $this->assertSame('We deliver across Georgia: Tbilisi within 2 business days, delivery to the regions depends on the item and the location.', $faq->fresh()->answer['en']);
         $this->assertStringNotContainsString('3–7', json_encode([Perk::query()->pluck('text'), Faq::query()->pluck('answer')], JSON_UNESCAPED_UNICODE));
     }
+
+    public function test_a_regions_row_saved_by_the_admin_editor_is_replaced_and_keeps_its_colspan_on_the_page(): void
+    {
+        $page = Page::withoutGlobalScopes()->where('slug', 'delivery')->sole();
+        $page->saveTranslations(['ka' => [
+            'title' => 'მიწოდების პირობები',
+            'intro' => null,
+            'body' => '<table><tbody><tr><th colspan="1" rowspan="1"><p>მიმართულება</p></th><th colspan="1" rowspan="1"><p>ვადა</p></th><th colspan="1" rowspan="1"><p>ღირებულება</p></th></tr><tr><td colspan="1" rowspan="1"><p>თბილისი</p></td><td colspan="1" rowspan="1"><p>2 სამუშაო დღემდე</p></td><td colspan="1" rowspan="1"><p>5 ₾</p></td></tr>'."\n".'<tr><td colspan="1" rowspan="1"><p>რეგიონები</p></td><td colspan="1" rowspan="1"><p>3&ndash;7 სამუშაო დღე</p></td><td colspan="1" rowspan="1"><p>5 ₾</p></td></tr></tbody></table><p>ვადა აითვლება</p>',
+        ]]);
+
+        (require database_path('migrations/2026_12_14_142056_fix_delivery_page_regions_row.php'))->up();
+
+        $body = DB::table('page_translations')->where('page_id', $page->id)->where('locale', 'ka')->value('body');
+
+        $this->assertStringNotContainsString('3&ndash;7', $body);
+        $this->assertStringContainsString('<p>2 სამუშაო დღემდე</p>', $body);
+        $this->assertStringContainsString('<p>ვადა აითვლება</p>', $body);
+
+        $this->refreshApplicationWithLocale('ka');
+
+        $this->get('/ka/info/delivery')
+            ->assertOk()
+            ->assertSee('<td>რეგიონები</td><td colspan="2">რეგიონში მიწოდება დამოკიდებულია ნივთზე და მდებარეობაზე</td>', false)
+            ->assertDontSee('3–7');
+    }
 }
