@@ -136,44 +136,25 @@ class PaymentFlowTest extends TestCase
         });
     }
 
-    public function test_tbc_instalments_through_flitt_open_the_flitt_page_in_instalment_mode(): void
+    public function test_flitt_instalments_are_removed_but_old_orders_keep_their_label(): void
     {
-        $this->configureBog();
-        $this->fakeBog();
-        config(['services.flitt.installment_bank' => 'x']);
-
-        $method = PaymentMethod::query()->where('code', 'flitt_installment')->sole();
-        $this->assertFalse($method->is_active);
-        $this->assertNotContains('flitt_installment', PaymentMethod::forCheckout(1000)->pluck('code')->all());
-
-        $method->update(['is_active' => true]);
-        $this->assertContains('flitt_installment', PaymentMethod::forCheckout(1000)->pluck('code')->all());
-        $this->assertNotContains('flitt_installment', PaymentMethod::forCheckout(100)->pluck('code')->all());
-
+        $method = PaymentMethod::query()->create([
+            'code' => 'flitt_installment',
+            'driver' => 'flitt-installment',
+            'is_active' => true,
+            'is_online' => true,
+            'sort_order' => 99,
+        ]);
+        $method->saveTranslations(['ka' => ['name' => 'TBC ბანკის განვადება Flitt-ით'], 'en' => ['name' => 'TBC Bank instalments via Flitt']]);
         $order = $this->order('flitt_installment');
 
-        $transaction = app(PaymentManager::class)->start($order, 'flitt-installment');
+        (require database_path('migrations/2026_12_14_235110_remove_flitt_installment_payment_method.php'))->up();
 
-        $this->assertSame('https://pay.flitt.com/merchants/test/index.html?token=abc', $transaction->redirect_url);
-        $this->assertSame('flitt-installment', $transaction->driver);
-
-        Http::assertSent(function ($request) {
-            $sent = $request['request'] ?? [];
-
-            return $request->url() === 'https://pay.flitt.com/api/checkout/url'
-                && ($sent['payment_systems'] ?? null) === 'installments'
-                && ($sent['payment_method'] ?? null) === 'x'
-                && $sent['signature'] === app(Flitt::class)->signature($sent)
-                && str_contains($sent['server_callback_url'], '/payment/callback/flitt-installment');
-        });
-
-        $this->postJson('/payment/callback/flitt-installment', $this->flittStatus($transaction->external_id, 'approved', 100000))->assertOk();
-
-        $this->assertSame('paid', $order->fresh()->payment_status);
-        $this->assertSame('success', $transaction->fresh()->status);
-
-        config(['services.flitt.installment_bank' => 'bog']);
+        $this->assertSoftDeleted('payment_methods', ['code' => 'flitt_installment', 'is_active' => false]);
         $this->assertNotContains('flitt_installment', PaymentMethod::forCheckout(1000)->pluck('code')->all());
+        $this->assertFalse(app(PaymentManager::class)->has('flitt-installment'));
+        $this->assertSame('TBC ბანკის განვადება Flitt-ით', $order->fresh()->paymentLabel());
+        $this->assertTrue(PaymentMethod::query()->where('code', 'card')->sole()->is_active);
     }
 
     public function test_bank_callback_settles_the_order_only_after_asking_the_bank(): void

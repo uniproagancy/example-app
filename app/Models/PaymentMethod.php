@@ -66,7 +66,7 @@ class PaymentMethod extends Model
             return null;
         }
 
-        return once(fn () => static::query()->withTranslation()->get()->keyBy('code'))->get($code)?->name ?? $code;
+        return once(fn () => static::withTrashed()->withTranslation()->get()->keyBy('code'))->get($code)?->name ?? $code;
     }
 
     public function fitsTotal(float $total): bool
