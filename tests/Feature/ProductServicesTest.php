@@ -112,6 +112,28 @@ class ProductServicesTest extends TestCase
         $this->assertSame(['დინამიკის მონტაჟი (+150 ₾)'], $item->options);
     }
 
+    public function test_quick_order_includes_the_chosen_service(): void
+    {
+        $this->refreshApplicationWithLocale('ka');
+        $service = $this->installation();
+        $speaker = Product::query()->where('sku', 'jbl')->first();
+
+        Livewire::test('quick-order', ['productId' => $speaker->id])
+            ->set('name', 'ნინო ბერიძე')
+            ->set('phone', '555 12 34 56')
+            ->set('payment', 'cash')
+            ->call('submit', 2, [], [$service->id])
+            ->assertHasNoErrors()
+            ->assertSet('sent', true);
+
+        $order = Order::query()->with('items')->sole();
+        $item = $order->items->sole();
+
+        $this->assertEquals(((float) $speaker->price + 150) * 2, (float) $order->total);
+        $this->assertEquals((float) $speaker->price + 150, (float) $item->unit_price);
+        $this->assertSame(['დინამიკის მონტაჟი (+150 ₾)'], $item->options);
+    }
+
     public function test_a_product_listed_in_a_price_row_gets_that_price(): void
     {
         $this->refreshApplicationWithLocale('ka');

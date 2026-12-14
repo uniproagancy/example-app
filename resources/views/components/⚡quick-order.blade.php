@@ -6,6 +6,7 @@ use App\Services\Facebook\Pixel;
 use App\Services\Orders\OrderNotifier;
 use App\Services\Payments\BankHandoff;
 use App\Support\Catalog;
+use App\Support\ProductServices;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -46,7 +47,7 @@ new class extends Component
         return PaymentMethod::forCheckout((float) (Catalog::find($this->productId)['price'] ?? 0), quick: true);
     }
 
-    public function submit(int $quantity = 1, array $options = []): void
+    public function submit(int $quantity = 1, array $options = [], array $services = []): void
     {
         $product = Catalog::find($this->productId);
 
@@ -70,6 +71,9 @@ new class extends Component
 
         $quantity = max(1, min($quantity, 10, $product['stock']));
         $resolved = Catalog::resolveOptions($product, array_map('intval', $options));
+        $chosenServices = ProductServices::resolve($product, array_map('intval', $services));
+        $resolved['labels'] = [...$resolved['labels'], ...$chosenServices['labels']];
+        $resolved['price'] += $chosenServices['price'];
 
         $total = $resolved['price'] * $quantity;
 
@@ -153,7 +157,7 @@ new class extends Component
 @endphp
 
 <form
-    x-on:submit.prevent="$wire.submit(qty, optionIds())"
+    x-on:submit.prevent="$wire.submit(qty, optionIds(), picked)"
     class="relative flex flex-col gap-4 overflow-hidden rounded-[22px] bg-navy p-[22px] text-white"
 >
     <div class="pointer-events-none absolute -top-20 -right-[60px] size-[220px] rounded-full bg-[radial-gradient(circle,rgba(20,180,255,.3),transparent_65%)]"></div>
