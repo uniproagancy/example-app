@@ -18,7 +18,7 @@ class ProductServices
     }
 
     /**
-     * @return array<int, array{id: int, name: array<string, string>, description: array<string, string>, price: float|null, prices: array<int, array{price: float, label: string}>, categories: array<int, int>}>
+     * @return array<int, array{id: int, name: array<string, string>, description: array<string, string>, price: float|null, priceNote: array<string, string>, prices: array<int, array{price: float|null, label: string}>, categories: array<int, int>}>
      */
     public static function all(): array
     {
@@ -33,6 +33,7 @@ class ProductServices
                 'name' => array_filter((array) $service->name),
                 'description' => array_filter((array) $service->description),
                 'price' => $service->price === null ? null : (float) $service->price,
+                'priceNote' => array_filter((array) $service->price_note),
                 'prices' => static::pricesByProduct($service),
                 'categories' => $service->categories->pluck('id')->map(fn ($id) => (int) $id)->all(),
             ])
@@ -43,7 +44,7 @@ class ProductServices
 
     /**
      * @param  array{categoryId: int|null}  $product
-     * @return array<int, array{id: int, name: string, description: string|null, tier: string|null, price: float, priceLabel: string}>
+     * @return array<int, array{id: int, name: string, description: string|null, tier: string|null, price: float|null, priceLabel: string}>
      */
     public static function forProduct(array $product): array
     {
@@ -66,11 +67,7 @@ class ProductServices
             ->filter(fn (array $service) => array_intersect($service['categories'], $lineage) !== [])
             ->map(function (array $service) use ($productId) {
                 $tier = $service['prices'][$productId] ?? null;
-                $price = $tier['price'] ?? $service['price'];
-
-                if ($price === null) {
-                    return null;
-                }
+                $price = $tier === null ? $service['price'] : $tier['price'];
 
                 return [
                     'id' => $service['id'],
@@ -78,7 +75,7 @@ class ProductServices
                     'description' => static::localized($service['description']) ?: null,
                     'tier' => $tier['label'] ?? null,
                     'price' => $price,
-                    'priceLabel' => Catalog::money($price),
+                    'priceLabel' => $price === null ? (static::localized($service['priceNote'] ?? []) ?: __('shop.services.pending')) : '+'.Catalog::money($price),
                 ];
             })
             ->filter()
@@ -88,7 +85,7 @@ class ProductServices
 
     /**
      * @param  array<int, int>  $serviceIds
-     * @return array{ids: array<int, int>, labels: array<int, string>, items: array<int, array{name: string, price: float}>, price: float}
+     * @return array{ids: array<int, int>, labels: array<int, string>, items: array<int, array{name: string, price: float|null}>, price: float}
      */
     public static function resolve(array $product, array $serviceIds): array
     {
@@ -100,13 +97,20 @@ class ProductServices
         return [
             'ids' => $chosen->pluck('id')->all(),
             'items' => $chosen->map(fn (array $service) => ['name' => $service['name'], 'price' => $service['price']])->all(),
-            'labels' => $chosen->map(fn (array $service) => __('shop.services.line', ['name' => $service['name'], 'price' => $service['priceLabel']]))->all(),
+            'labels' => $chosen->map(fn (array $service) => static::label($service['name'], $service['price']))->all(),
             'price' => (float) $chosen->sum('price'),
         ];
     }
 
+    public static function label(string $name, ?float $price): string
+    {
+        return $price === null
+            ? __('shop.services.line_pending', ['name' => $name])
+            : __('shop.services.line', ['name' => $name, 'price' => Catalog::money($price)]);
+    }
+
     /**
-     * @return array<int, array{price: float, label: string}>
+     * @return array<int, array{price: float|null, label: string}>
      */
     protected static function pricesByProduct(ProductService $service): array
     {
@@ -114,7 +118,7 @@ class ProductServices
 
         $service->prices->each(function (ProductServicePrice $tier) use (&$prices): void {
             foreach ($tier->product_ids ?? [] as $productId) {
-                $prices[(int) $productId] ??= ['price' => (float) $tier->price, 'label' => $tier->label];
+                $prices[(int) $productId] ??= ['price' => $tier->price === null ? null : (float) $tier->price, 'label' => $tier->label];
             }
         });
 

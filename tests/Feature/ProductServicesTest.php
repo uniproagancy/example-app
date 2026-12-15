@@ -163,8 +163,61 @@ class ProductServicesTest extends TestCase
         $service->update(['price' => null]);
         $other = Product::query()->whereIn('category_id', ProductServices::categoryScope([Category::query()->where('code', 'tv')->value('id')]))->whereKeyNot($speaker->id)->first();
 
-        $this->assertSame([], ProductServices::forProduct(Catalog::find($other->id)), 'Without a base price the service shows only on listed products.');
-        $this->assertCount(1, ProductServices::forProduct(Catalog::find($speaker->id)));
+        $this->assertNull(collect(ProductServices::forProduct(Catalog::find($other->id)))->sole()['price'], 'Without a base price other products get the service with no price.');
+        $this->assertEquals(180, collect(ProductServices::forProduct(Catalog::find($speaker->id)))->sole()['price']);
+    }
+
+    public function test_a_service_without_a_price_shows_a_note_and_the_operator_prices_it_later(): void
+    {
+        $this->refreshApplicationWithLocale('ka');
+        $service = $this->installation();
+        $service->update(['price' => null, 'price_note' => ['ka' => 'ფასი დამოკიდებულია მილის სიგრძეზე']]);
+        $speaker = Product::query()->where('sku', 'jbl')->first();
+
+        $this->get(Catalog::find($speaker->id)['url'])
+            ->assertOk()
+            ->assertSee('დინამიკის მონტაჟი')
+            ->assertSee('ფასი დამოკიდებულია მილის სიგრძეზე');
+
+        Livewire::test('cart')->call('add', $speaker->id, 2, [], [$service->id]);
+        $line = collect(Cart::lines(Cart::items()))->sole();
+
+        $this->assertEquals((float) $speaker->price, $line['price']);
+        $this->assertSame([['name' => 'დინამიკის მონტაჟი', 'price' => null]], $line['services']);
+        $this->assertSame('დინამიკის მონტაჟი (ფასი დაზუსტდება)', $line['variant']);
+
+        Livewire::test('pages::checkout')
+            ->set('firstName', 'ნინო')
+            ->set('lastName', 'ბერიძე')
+            ->set('phone', '+995 555 12 34 56')
+            ->set('email', 'nino@mail.ge')
+            ->set('address', 'ჭავჭავაძის გამზ. 21')
+            ->set('agree', true)
+            ->call('choose', 'payment', 'transfer')
+            ->call('placeOrder')
+            ->assertHasNoErrors();
+
+        $order = Order::query()->with('items')->sole();
+        $item = $order->items->sole();
+        $this->assertSame([['name' => 'დინამიკის მონტაჟი', 'price' => null, 'quantity' => 2, 'total' => null]], $item->serviceLines());
+
+        $this->get($order->invoiceUrl('ka'))->assertOk()->assertSee('დინამიკის მონტაჟი');
+
+        $admin = User::factory()->admin()->create();
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($admin);
+
+        Livewire::test(ViewOrder::class, ['record' => $order->getRouteKey()])
+            ->assertSee('ფასი დასაზუსტებელია')
+            ->call('setServicePrice', 'i'.$item->id, 0, '120')
+            ->assertDontSee('ფასი დასაზუსტებელია')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $item->refresh();
+        $this->assertSame([['name' => 'დინამიკის მონტაჟი', 'price' => 120]], $item->services);
+        $this->assertEquals((float) $speaker->price + 120, (float) $item->unit_price);
+        $this->assertEquals(((float) $speaker->price + 120) * 2, (float) $item->total);
     }
 
     public function test_admin_order_and_invoice_show_the_service_as_its_own_row(): void
@@ -186,7 +239,7 @@ class ProductServicesTest extends TestCase
         $this->actingAs($admin);
 
         Livewire::test(ViewOrder::class, ['record' => $order->getRouteKey()])
-            ->assertSeeInOrder(['JBL Charge 6', '449 ₾', '898 ₾', 'დინამიკის მონტაჟი', '180 ₾', '360 ₾', '1 258 ₾'])
+            ->assertSeeInOrder(['JBL Charge 6', '449 ₾', '898 ₾', 'დინამიკის მონტაჟი', 'value="180"', '360 ₾', '1 258 ₾'])
             ->call('increment', 'i'.$order->items()->value('id'))
             ->call('save')
             ->assertHasNoErrors();

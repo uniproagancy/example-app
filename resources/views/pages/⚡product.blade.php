@@ -141,7 +141,7 @@ new class extends Component
         'storages' => $product['storages'],
         'color' => $product['defaultColor'],
         'storage' => $product['defaultStorage'],
-        'services' => collect($services)->map(fn (array $service) => ['id' => $service['id'], 'price' => $service['price']])->all(),
+        'services' => collect($services)->map(fn (array $service) => ['id' => $service['id'], 'price' => (float) ($service['price'] ?? 0)])->all(),
         'images' => $imageCount,
         'selectedLabel' => __('product.selected'),
     ];
@@ -412,7 +412,11 @@ new class extends Component
                                             <span class="text-xs text-muted">{{ $service['description'] }}</span>
                                         @endif
                                     </span>
-                                    <span class="shrink-0 font-display text-sm font-extrabold text-brand">+{{ $service['priceLabel'] }}</span>
+                                    @if ($service['price'] === null)
+                                        <span class="max-w-[45%] shrink-0 text-end text-xs font-semibold text-muted">{{ $service['priceLabel'] }}</span>
+                                    @else
+                                        <span class="shrink-0 font-display text-sm font-extrabold text-brand">{{ $service['priceLabel'] }}</span>
+                                    @endif
                                 </label>
                             @endforeach
                         </div>

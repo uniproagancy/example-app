@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Support\Catalog;
+use App\Support\ProductServices;
 use App\Support\Warranty;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -54,7 +54,7 @@ class OrderItem extends Model
     }
 
     /**
-     * @return array<int, array{name: string, price: float, quantity: int, total: float}>
+     * @return array<int, array{name: string, price: float|null, quantity: int, total: float|null}>
      */
     public function serviceLines(): array
     {
@@ -62,9 +62,9 @@ class OrderItem extends Model
             ->filter(fn ($service) => is_array($service) && filled($service['name'] ?? null))
             ->map(fn (array $service) => [
                 'name' => (string) $service['name'],
-                'price' => (float) ($service['price'] ?? 0),
+                'price' => isset($service['price']) ? (float) $service['price'] : null,
                 'quantity' => (int) $this->quantity,
-                'total' => round((float) ($service['price'] ?? 0) * (int) $this->quantity, 2),
+                'total' => isset($service['price']) ? round((float) $service['price'] * (int) $this->quantity, 2) : null,
             ])
             ->values()
             ->all();
@@ -87,7 +87,7 @@ class OrderItem extends Model
     {
         return [
             ...array_values((array) $this->options),
-            ...collect($this->serviceLines())->map(fn (array $service) => __('shop.services.line', ['name' => $service['name'], 'price' => Catalog::money($service['price'])]))->all(),
+            ...collect($this->serviceLines())->map(fn (array $service) => ProductServices::label($service['name'], $service['price']))->all(),
         ];
     }
 

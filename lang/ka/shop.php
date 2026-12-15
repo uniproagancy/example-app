@@ -117,6 +117,8 @@ return [
 
     'services' => [
         'line' => ':name (+:price)',
+        'line_pending' => ':name (ფასი დაზუსტდება)',
+        'pending' => 'ფასს ოპერატორი დაგიზუსტებთ',
     ],
 
     'favorites_added' => 'დაემატა რჩეულებში',

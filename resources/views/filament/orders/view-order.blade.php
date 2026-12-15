@@ -160,11 +160,18 @@
                                 </span>
                                 <div class="min-w-0 flex-1">
                                     <span class="block truncate text-sm font-semibold text-gray-950 dark:text-white">{{ $service['name'] }}</span>
-                                    <span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('admin.orders.service') }}</span>
+                                    <span @class(['block text-xs', 'text-gray-500 dark:text-gray-400' => $service['price'] !== null, 'font-semibold text-warning-600 dark:text-warning-400' => $service['price'] === null])>{{ $service['price'] === null ? __('admin.orders.service_pending') : __('admin.orders.service') }}</span>
                                 </div>
-                                <span class="w-24 text-end text-sm text-gray-600 dark:text-gray-300">{{ Catalog::money($service['price']) }}</span>
+                                @if ($editable)
+                                    <label class="flex w-24 items-center gap-1 rounded-lg px-2 py-1 ring-1 ring-gray-950/10 focus-within:ring-2 focus-within:ring-primary-600 dark:ring-white/20">
+                                        <input type="number" min="0" step="1" inputmode="decimal" value="{{ $service['price'] === null ? '' : (float) $service['price'] }}" placeholder="—" aria-label="{{ __('admin.orders.service_price') }}" wire:change="setServicePrice('{{ $key }}', {{ $loop->index }}, $event.target.value)" class="w-full min-w-0 border-0 bg-transparent p-0 text-end text-sm text-gray-950 focus:ring-0 dark:text-white">
+                                        <span class="text-sm text-gray-500">₾</span>
+                                    </label>
+                                @else
+                                    <span class="w-24 text-end text-sm text-gray-600 dark:text-gray-300">{{ $service['price'] === null ? '—' : Catalog::money($service['price']) }}</span>
+                                @endif
                                 <span class="min-w-8 text-center text-sm font-semibold text-gray-950 dark:text-white @if ($editable) mx-9 @endif">{{ $line['quantity'] }}</span>
-                                <span class="w-24 text-end text-sm font-bold text-gray-950 dark:text-white">{{ Catalog::money($service['price'] * $line['quantity']) }}</span>
+                                <span class="w-24 text-end text-sm font-bold text-gray-950 dark:text-white">{{ $service['price'] === null ? '—' : Catalog::money($service['price'] * $line['quantity']) }}</span>
                                 @if ($editable)
                                     <x-filament::icon-button icon="heroicon-o-trash" color="danger" size="sm" :label="__('admin.orders.remove_service')" wire:click="removeService('{{ $key }}', {{ $loop->index }})" />
                                 @endif

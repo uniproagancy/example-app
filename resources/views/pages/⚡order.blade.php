@@ -144,9 +144,9 @@ new class extends Component
                         </span>
                         <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                             <span class="truncate text-sm font-bold text-navy">{{ $service['name'] }}</span>
-                            <span class="text-xs text-muted">{{ $service['quantity'] }} × {{ Catalog::money($service['price']) }}</span>
+                            <span class="text-xs text-muted">{{ $service['price'] === null ? __('shop.services.pending') : $service['quantity'].' × '.Catalog::money($service['price']) }}</span>
                         </span>
-                        <span class="font-display text-sm font-extrabold">{{ Catalog::money($service['total']) }}</span>
+                        <span class="font-display text-sm font-extrabold">{{ $service['total'] === null ? '—' : Catalog::money($service['total']) }}</span>
                     </div>
                 @endforeach
             @endforeach

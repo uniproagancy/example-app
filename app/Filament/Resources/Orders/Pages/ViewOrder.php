@@ -587,6 +587,21 @@ class ViewOrder extends ViewRecord
         $this->linesChanged = true;
     }
 
+    public function setServicePrice(string $key, int $index, string $price): void
+    {
+        if (! $this->order()->isEditable() || ! isset($this->lines[$key]['services'][$index])) {
+            return;
+        }
+
+        $price = trim(str_replace(',', '.', $price));
+        $newPrice = $price === '' ? null : round(min(99999, max(0, (float) $price)), 2);
+        $oldPrice = $this->lines[$key]['services'][$index]['price'];
+
+        $this->lines[$key]['price'] = round(max(0, (float) $this->lines[$key]['price'] - (float) $oldPrice + (float) $newPrice), 2);
+        $this->lines[$key]['services'][$index]['price'] = $newPrice;
+        $this->linesChanged = true;
+    }
+
     public function recalculateShipping(): void
     {
         $this->shippingFee = number_format(Cart::shippingFor($this->totals['subtotal']), 2, '.', '');

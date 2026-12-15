@@ -57,6 +57,11 @@ class ProductServiceResource extends Resource
                     ->label(__('admin.product_services.description'))
                     ->helperText(__('admin.product_services.description_help'))
                     ->maxLength(255),
+                TextInput::make("price_note.$locale")
+                    ->label(__('admin.product_services.price_note'))
+                    ->placeholder(__('admin.product_services.price_note_placeholder'))
+                    ->helperText(__('admin.product_services.price_note_help'))
+                    ->maxLength(160),
             ]),
             TextInput::make('price')
                 ->label(__('admin.product_services.price'))
@@ -87,7 +92,7 @@ class ProductServiceResource extends Resource
                 ->defaultItems(0)
                 ->collapsible()
                 ->columnSpanFull()
-                ->itemLabel(fn (array $state) => filled($state['label'] ?? null) ? $state['label'].(filled($state['price'] ?? null) ? ' — '.Catalog::money((float) $state['price']) : '') : null)
+                ->itemLabel(fn (array $state) => filled($state['label'] ?? null) ? $state['label'].' — '.(filled($state['price'] ?? null) ? Catalog::money((float) $state['price']) : __('admin.product_services.no_price')) : null)
                 ->columns(2)
                 ->schema([
                     TextInput::make('label')
@@ -101,7 +106,7 @@ class ProductServiceResource extends Resource
                         ->minValue(0)
                         ->maxValue(99999)
                         ->suffix('₾')
-                        ->required(),
+                        ->placeholder(__('admin.product_services.no_price')),
                     Select::make('product_ids')
                         ->label(__('admin.product_services.products'))
                         ->helperText(__('admin.product_services.products_help'))
@@ -179,8 +184,8 @@ class ProductServiceResource extends Resource
                 TextColumn::make('price')
                     ->label(__('admin.product_services.price'))
                     ->state(fn (ProductService $record) => collect([
-                        $record->price === null ? null : Catalog::money((float) $record->price),
-                        ...$record->prices->map(fn ($tier) => $tier->label.': '.Catalog::money((float) $tier->price)),
+                        $record->price === null ? __('admin.product_services.no_price') : Catalog::money((float) $record->price),
+                        ...$record->prices->map(fn ($tier) => $tier->label.': '.($tier->price === null ? __('admin.product_services.no_price') : Catalog::money((float) $tier->price))),
                     ])->filter()->values()->all())
                     ->listWithLineBreaks(),
                 TextColumn::make('categories')

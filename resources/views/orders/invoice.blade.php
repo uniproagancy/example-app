@@ -173,8 +173,8 @@
                                     <td></td>
                                     <td>{{ $service['name'] }}</td>
                                     <td class="num">{{ $service['quantity'] }}</td>
-                                    <td class="num">{{ Catalog::money($service['price']) }}</td>
-                                    <td class="num">{{ Catalog::money($service['total']) }}</td>
+                                    <td class="num">{{ $service['price'] === null ? '—' : Catalog::money($service['price']) }}</td>
+                                    <td class="num">{{ $service['total'] === null ? '—' : Catalog::money($service['total']) }}</td>
                                 </tr>
                             @endforeach
                         @endforeach
