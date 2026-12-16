@@ -542,6 +542,21 @@
                         </label>
                     @endforeach
 
+                    @if ($mapLinks = $order->mapLinks())
+                        <div class="flex flex-col gap-2">
+                            <span class="{{ $label }}">{{ __('admin.orders.map') }}</span>
+                            @if ($mapLinks['embed'])
+                                <iframe src="{{ $mapLinks['embed'] }}" title="{{ __('admin.orders.map') }}" loading="lazy" class="h-56 w-full rounded-lg ring-1 ring-gray-950/10 dark:ring-white/10"></iframe>
+                            @else
+                                <span class="text-xs text-gray-500 dark:text-gray-400">{{ __('admin.orders.no_pin') }}</span>
+                            @endif
+                            <div class="flex flex-wrap gap-2">
+                                <x-filament::button tag="a" :href="$mapLinks['google']" target="_blank" rel="noopener" color="gray" size="sm" icon="heroicon-o-map-pin">{{ __('courier.deliveries.google_maps') }}</x-filament::button>
+                                <x-filament::button tag="a" :href="$mapLinks['waze']" target="_blank" rel="noopener" color="gray" size="sm" icon="heroicon-o-paper-airplane">{{ __('courier.deliveries.waze') }}</x-filament::button>
+                            </div>
+                        </div>
+                    @endif
+
                     <label class="flex flex-col gap-1">
                         <span class="flex items-center justify-between {{ $label }}">
                             {{ __('admin.orders.shipping_fee') }}

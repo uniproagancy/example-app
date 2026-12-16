@@ -36,6 +36,10 @@ new class extends Component
 
     public string $apartment = '';
 
+    public ?float $latitude = null;
+
+    public ?float $longitude = null;
+
     public string $note = '';
 
     public string $payment = '';
@@ -241,6 +245,8 @@ new class extends Component
                 'shipping_method' => $this->shipping,
                 'address' => trim($this->address),
                 'apartment' => trim($this->apartment) ?: null,
+                'latitude' => $this->latitude !== null && $this->longitude !== null ? round($this->latitude, 7) : null,
+                'longitude' => $this->latitude !== null && $this->longitude !== null ? round($this->longitude, 7) : null,
                 'note' => trim($this->note) ?: null,
                 'payment_method' => $this->payment,
                 'payment_status' => Order::PAYMENT_PENDING,
@@ -315,6 +321,8 @@ new class extends Component
             'shipping' => ['required', Rule::in(Order::SHIPPING_METHODS)],
             'address' => ['required', 'string', 'max:255'],
             'apartment' => ['nullable', 'string', 'max:255'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'note' => ['nullable', 'string', 'max:500'],
             'payment' => ['required', Rule::in($this->methods->pluck('code')->all())],
             'agree' => ['accepted'],
@@ -470,6 +478,29 @@ new class extends Component
                             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <input wire:model="apartment" aria-label="{{ __('checkout.apartment_placeholder') }}" placeholder="{{ __('checkout.apartment_placeholder') }}" class="{{ $field }} border-[#E3E9F3] text-sm">
                                 <input wire:model="note" aria-label="{{ __('checkout.note_placeholder') }}" placeholder="{{ __('checkout.note_placeholder') }}" class="{{ $field }} border-[#E3E9F3] text-sm">
+                            </div>
+                            <div x-data="addressMap" class="flex flex-col gap-2.5">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span class="flex flex-col gap-0.5">
+                                        <span class="text-xs font-bold text-[#3A4A68]">{{ __('checkout.map.title') }}</span>
+                                        <span class="text-xs text-muted">{{ __('checkout.map.hint') }}</span>
+                                    </span>
+                                    <span class="flex items-center gap-2">
+                                        <button type="button" x-show="picked" x-cloak @click="clear()" class="h-9 rounded-full px-3 text-xs font-bold text-muted hover:text-sale">{{ __('checkout.map.clear') }}</button>
+                                        <button type="button" @click="locate()" :disabled="locating" class="flex h-9 items-center gap-1.5 rounded-full border-[1.5px] border-line-mid bg-white px-3.5 text-xs font-extrabold text-navy hover:border-brand hover:text-brand disabled:opacity-60">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>
+                                            <span x-text="locating ? @js(__('checkout.map.locating')) : @js(__('checkout.map.locate'))">{{ __('checkout.map.locate') }}</span>
+                                        </button>
+                                    </span>
+                                </div>
+                                <div wire:ignore class="relative isolate z-0 h-[260px] overflow-hidden rounded-2xl border-[1.5px] border-[#E3E9F3] bg-soft sm:h-[300px]">
+                                    <div x-ref="map" class="size-full"></div>
+                                </div>
+                                <span x-show="failed" x-cloak class="text-xs font-semibold text-sale">{{ __('checkout.map.denied') }}</span>
+                                <span x-show="picked && ! failed" x-cloak class="flex items-center gap-1.5 text-xs font-semibold text-[#14804A]">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>
+                                    {{ __('checkout.map.picked') }}
+                                </span>
                             </div>
                         </div>
                     </section>

@@ -1,7 +1,10 @@
 <?php
 
+use App\Models\OrderItem;
 use App\Models\User;
+use App\Support\Cart;
 use App\Support\Catalog;
+use App\Support\ProductServices;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -160,6 +163,66 @@ new class extends Component
         unset($this->addresses);
 
         $this->dispatch('toast', message: __('account.addresses.deleted'));
+    }
+
+    public function reorder(int $orderId): void
+    {
+        $order = $this->user->orders()->with('items')->findOrFail($orderId);
+        $items = Cart::items();
+        $added = 0;
+
+        foreach ($order->items as $item) {
+            $key = $this->cartKeyFor($item);
+
+            if ($key === null) {
+                continue;
+            }
+
+            $items[$key] = min(($items[$key] ?? 0) + (int) $item->quantity, Cart::MAX_QUANTITY);
+            $added++;
+        }
+
+        if ($added === 0) {
+            $this->dispatch('toast', message: __('account.orders.reorder_none'));
+
+            return;
+        }
+
+        Cart::store($items);
+        $this->dispatch('cart-refresh');
+
+        if ($added < $order->items->count()) {
+            session()->flash('toast', __('account.orders.reorder_partial'));
+        }
+
+        $this->redirect(route('checkout'), navigate: true);
+    }
+
+    protected function cartKeyFor(OrderItem $item): ?string
+    {
+        $product = $item->product_id ? Catalog::find($item->product_id) : null;
+
+        if (! $product || ! $product['inStock']) {
+            return null;
+        }
+
+        $labels = array_values((array) $item->options);
+        $optionIds = collect(['colors', 'storages'])
+            ->flatMap(fn (string $group) => collect($product[$group] ?? [])->filter(fn (array $option) => in_array($option['label'], $labels, true))->pluck('id'))
+            ->map(fn ($id) => (int) $id)
+            ->all();
+        $resolved = Catalog::resolveOptions($product, $optionIds);
+
+        $serviceNames = collect($item->serviceLines())->pluck('name')->all();
+        $serviceIds = collect(ProductServices::forProduct($product))
+            ->filter(fn (array $service) => in_array($service['name'], $serviceNames, true))
+            ->pluck('id')
+            ->all();
+        $services = ProductServices::resolve($product, $serviceIds);
+
+        $key = Cart::key($product['id'], $resolved['ids'], $services['ids']);
+
+        return Cart::resolve($key) === null ? null : $key;
     }
 
     public function logout(): void
@@ -335,9 +398,15 @@ new class extends Component
                                     </a>
                                 @endif
                             </div>
-                            <div class="flex items-center gap-3">
-                                <span class="rounded-full bg-tint px-2.5 py-1 text-xs font-bold text-brand">{{ __("account.orders.statuses.{$order->status}") }}</span>
-                                <span class="font-display text-lg font-extrabold">{{ Catalog::money($order->total) }}</span>
+                            <div class="flex flex-col items-end gap-2">
+                                <div class="flex items-center gap-3">
+                                    <span class="rounded-full bg-tint px-2.5 py-1 text-xs font-bold text-brand">{{ __("account.orders.statuses.{$order->status}") }}</span>
+                                    <span class="font-display text-lg font-extrabold">{{ Catalog::money($order->total) }}</span>
+                                </div>
+                                <button type="button" wire:click="reorder({{ $order->id }})" wire:loading.attr="disabled" wire:target="reorder({{ $order->id }})" class="flex h-9 items-center gap-1.5 rounded-full border-[1.5px] border-line-mid px-4 text-xs font-extrabold text-navy hover:border-brand hover:text-brand disabled:opacity-60">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></svg>
+                                    {{ __('account.orders.reorder') }}
+                                </button>
                             </div>
                         </div>
                         <div class="flex flex-col border-t border-[#F0F3F8]">

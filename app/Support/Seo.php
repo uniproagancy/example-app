@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\ProductReview;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -132,6 +133,8 @@ class Seo
 
     public static function product(array $product): array
     {
+        $reviews = isset($product['id']) ? ProductReview::summaryFor((int) $product['id']) : ['count' => 0, 'average' => 0];
+
         return array_filter([
             '@type' => 'Product',
             '@id' => $product['url'].'#product',
@@ -141,6 +144,13 @@ class Seo
             'description' => static::text($product['description'] ?? null, $product['subtitle'] ?? null),
             'category' => $product['subLabel'] ?? null,
             'brand' => filled($product['brand'] ?? null) ? ['@type' => 'Brand', 'name' => $product['brand']] : null,
+            'aggregateRating' => $reviews['count'] > 0 ? [
+                '@type' => 'AggregateRating',
+                'ratingValue' => number_format($reviews['average'], 1, '.', ''),
+                'reviewCount' => $reviews['count'],
+                'bestRating' => 5,
+                'worstRating' => 1,
+            ] : null,
             'offers' => array_filter([
                 '@type' => 'Offer',
                 'url' => $product['url'],

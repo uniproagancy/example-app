@@ -522,6 +522,8 @@ new class extends Component
         </div>
     @endif
 
+    <livewire:product-reviews :product-id="$product['id']" :wire:key="'reviews-'.$product['id']" />
+
     @if ($similar->isNotEmpty())
         <section x-data="carousel" class="mt-14 lg:mt-[72px]">
             <div class="mb-5 flex items-center justify-between gap-4">

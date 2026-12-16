@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\URL;
 
 #[Fillable([
     'number', 'user_id', 'status', 'source', 'first_name', 'last_name', 'phone', 'email', 'shipping_method', 'city', 'address', 'is_region',
-    'apartment', 'note', 'payment_method', 'payment_status', 'paid_at', 'completed_at', 'returned_at', 'courier_id', 'warranty_starts_at', 'warranty_issued_at', 'installment_months', 'bank', 'term_months', 'promo_code',
+    'apartment', 'latitude', 'longitude', 'note', 'payment_method', 'payment_status', 'paid_at', 'completed_at', 'returned_at', 'courier_id', 'warranty_starts_at', 'warranty_issued_at', 'installment_months', 'bank', 'term_months', 'promo_code',
     'subtotal', 'discount', 'shipping', 'total', 'locale',
 ])]
 class Order extends Model
@@ -103,6 +103,46 @@ class Order extends Model
             'discount' => 'decimal:2',
             'shipping' => 'decimal:2',
             'total' => 'decimal:2',
+            'latitude' => 'float',
+            'longitude' => 'float',
+        ];
+    }
+
+    public function hasLocation(): bool
+    {
+        return $this->latitude !== null && $this->longitude !== null;
+    }
+
+    /**
+     * @return array{google: string, waze: string|null, embed: string|null}|null
+     */
+    public function mapLinks(): ?array
+    {
+        if ($this->hasLocation()) {
+            $point = round((float) $this->latitude, 6).','.round((float) $this->longitude, 6);
+            $delta = 0.004;
+
+            return [
+                'google' => 'https://www.google.com/maps/search/?api=1&query='.$point,
+                'waze' => 'https://waze.com/ul?ll='.$point.'&navigate=yes',
+                'embed' => 'https://www.openstreetmap.org/export/embed.html?'.http_build_query([
+                    'bbox' => implode(',', [$this->longitude - $delta, $this->latitude - $delta, $this->longitude + $delta, $this->latitude + $delta]),
+                    'layer' => 'mapnik',
+                    'marker' => $point,
+                ]),
+            ];
+        }
+
+        if (blank($this->address)) {
+            return null;
+        }
+
+        $address = $this->address.', საქართველო';
+
+        return [
+            'google' => 'https://www.google.com/maps/search/?api=1&query='.rawurlencode($address),
+            'waze' => 'https://waze.com/ul?q='.rawurlencode($address).'&navigate=yes',
+            'embed' => null,
         ];
     }
 

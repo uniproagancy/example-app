@@ -78,6 +78,17 @@
                         @if ($order->address || $order->apartment)
                             <span class="text-gray-700 dark:text-gray-300">{{ collect([$order->address, $order->apartment])->filter()->implode(', ') }}</span>
                         @endif
+                        @if ($mapLinks = $order->mapLinks())
+                            @if ($order->hasLocation())
+                                <span class="flex w-fit items-center gap-1 text-xs font-semibold text-success-600 dark:text-success-400">
+                                    <x-filament::icon icon="heroicon-m-map-pin" class="size-3.5" />{{ __('courier.deliveries.pinned') }}
+                                </span>
+                            @endif
+                            <div class="mt-1 flex flex-wrap gap-2">
+                                <x-filament::button tag="a" :href="$mapLinks['google']" target="_blank" rel="noopener" size="sm" icon="heroicon-o-map-pin">{{ __('courier.deliveries.google_maps') }}</x-filament::button>
+                                <x-filament::button tag="a" :href="$mapLinks['waze']" target="_blank" rel="noopener" color="info" size="sm" icon="heroicon-o-paper-airplane">{{ __('courier.deliveries.waze') }}</x-filament::button>
+                            </div>
+                        @endif
                         @if ($order->note)
                             <span class="text-gray-500 dark:text-gray-400">{{ __('courier.deliveries.note') }}: {{ $order->note }}</span>
                         @endif

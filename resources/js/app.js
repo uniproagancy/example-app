@@ -746,6 +746,52 @@ Alpine.data('catalogDrawer', (categories) => ({
     },
 }));
 
+Alpine.data('addressMap', () => ({
+    map: null,
+    picked: false,
+    locating: false,
+    failed: false,
+    async init() {
+        this.picked = this.$wire.latitude !== null && this.$wire.longitude !== null;
+        const { mountAddressMap } = await import('./address-map.js');
+        this.map = mountAddressMap(this.$refs.map, {
+            latitude: this.$wire.latitude,
+            longitude: this.$wire.longitude,
+            onPick: (latitude, longitude) => {
+                this.$wire.latitude = latitude;
+                this.$wire.longitude = longitude;
+                this.picked = true;
+                this.failed = false;
+            },
+        });
+        new ResizeObserver(() => this.map?.resize()).observe(this.$refs.map);
+    },
+    locate() {
+        if (!navigator.geolocation) {
+            this.failed = true;
+            return;
+        }
+        this.locating = true;
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                this.locating = false;
+                this.map?.place(position.coords.latitude, position.coords.longitude, 17);
+            },
+            () => {
+                this.locating = false;
+                this.failed = true;
+            },
+            { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+        );
+    },
+    clear() {
+        this.map?.clear();
+        this.$wire.latitude = null;
+        this.$wire.longitude = null;
+        this.picked = false;
+    },
+}));
+
 document.addEventListener('alpine:initialized', () => {
     if (window.elioFlash) {
         Alpine.store('toast').show(window.elioFlash, false, 4000);

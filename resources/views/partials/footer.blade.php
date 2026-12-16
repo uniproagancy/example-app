@@ -80,7 +80,7 @@
             </div>
             <span class="mt-3.5 mb-1 border-b border-white/10 pb-2.5 text-[15px] font-bold text-white">{{ __('shop.footer.installments') }}</span>
             <div class="flex flex-wrap gap-2">
-                @foreach (['bog' => 'bog-1.png', 'tbc' => 'tbc-1.png', 'credo' => 'credo-1.png'] as $key => $logo)
+                @foreach (['credo' => 'credo-1.png'] as $key => $logo)
                     <a href="{{ $pageUrl('installments') }}" wire:navigate title="{{ __("shop.footer.$key") }}" class="flex h-12 items-center rounded-lg bg-white px-1 transition hover:-translate-y-px hover:shadow-[0_6px_16px_-6px_rgba(0,0,0,.5)]">
                         <img src="{{ asset('img/payments/'.$logo) }}" alt="{{ __("shop.footer.$key") }}" loading="lazy" width="129" height="42" class="h-[42px] w-auto">
                     </a>
