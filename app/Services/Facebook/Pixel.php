@@ -33,7 +33,7 @@ class Pixel
         return sprintf(
             'https://graph.facebook.com/%s/%s/events',
             config('services.facebook.api_version'),
-            (string) config('services.facebook.pixel_id'),
+            (string) $this->pixelId(),
         );
     }
 

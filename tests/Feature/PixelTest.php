@@ -6,6 +6,7 @@ use App\Filament\Resources\Orders\Pages\ViewOrder;
 use App\Models\Order;
 use App\Models\OrderPixelData;
 use App\Models\Product;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\Facebook\Pixel;
 use Filament\Facades\Filament;
@@ -52,6 +53,15 @@ class PixelTest extends TestCase
             ->where('event_name', $name)
             ->values()
             ->all();
+    }
+
+    public function test_a_pixel_id_saved_only_in_admin_settings_is_used_in_the_endpoint(): void
+    {
+        $this->enable();
+        config(['services.facebook.pixel_id' => null]);
+        Setting::put('facebook_pixel_id', '987654321');
+
+        $this->assertSame('https://graph.facebook.com/v24.0/987654321/events', app(Pixel::class)->endpoint());
     }
 
     protected function order(array $attributes = []): Order
