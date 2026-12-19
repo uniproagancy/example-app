@@ -108,6 +108,11 @@ class Product extends Model
         return $this->hasOne(ProductTranslation::class)->where('locale', 'ka');
     }
 
+    public function facebookPost(): HasOne
+    {
+        return $this->hasOne(FacebookPost::class);
+    }
+
     public function reviews(): HasMany
     {
         return $this->hasMany(ProductReview::class);

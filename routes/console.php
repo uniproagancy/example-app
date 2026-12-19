@@ -15,3 +15,5 @@ Schedule::command('feed:generate')
     ->dailyAt('05:30')
     ->withoutOverlapping()
     ->runInBackground();
+
+Schedule::command('facebook:post')->everyFifteenMinutes()->withoutOverlapping(30);

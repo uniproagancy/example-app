@@ -111,6 +111,8 @@ return [
         'api_version' => env('FACEBOOK_API_VERSION', 'v24.0'),
         'test_event_code' => env('FACEBOOK_TEST_EVENT_CODE') ?: null,
         'queue_events' => (bool) env('FACEBOOK_QUEUE_EVENTS', true),
+        'page_id' => env('FACEBOOK_PAGE_ID'),
+        'page_token' => env('FACEBOOK_PAGE_TOKEN'),
     ],
 
 ];
