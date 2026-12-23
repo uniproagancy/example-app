@@ -75,7 +75,7 @@ class IcityClient
 
     protected function download(): array
     {
-        $products = $this->all('products', ['orderby' => 'id', 'order' => 'asc', '_fields' => self::FIELDS]);
+        $products = $this->all('products', ['catalog_visibility' => 'catalog', 'orderby' => 'id', 'order' => 'asc', '_fields' => self::FIELDS]);
         $variations = $this->all('products', ['type' => 'variation', 'orderby' => 'id', 'order' => 'asc', '_fields' => self::FIELDS]);
         $categories = $this->all('products/categories', ['_fields' => 'id,name,parent']);
 

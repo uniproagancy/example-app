@@ -7,6 +7,8 @@ use Illuminate\Support\Collection;
 
 class CategoryOptions
 {
+    protected const PHONE_CASE = '/(?:iphone|galaxy|მობილურ|ტელეფონ).*ქეის/iu';
+
     protected static ?array $memo = null;
 
     protected static ?array $aliasMemo = null;
@@ -28,6 +30,10 @@ class CategoryOptions
 
     public static function suggest(?string $name): array
     {
+        if (preg_match(self::PHONE_CASE, (string) $name)) {
+            $name .= ' მობილურის ჩასადებები';
+        }
+
         return OptionSearch::suggest(static::paths(), $name, aliases: static::aliases());
     }
 

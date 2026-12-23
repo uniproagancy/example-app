@@ -465,6 +465,14 @@ class ImportJson extends Page
 
     protected function saveOne(ProductImporter $importer, Supplier $supplier, AltaJson|GldgJson|IcityJson|ZoommerJson $reader, AltaJsonAssets $assets, string $answer, int $number, bool $alone): void
     {
+        if ($reader instanceof IcityJson && $listed = $reader->listing($answer)) {
+            if ($gone = (new IcityDriver($supplier))->retireMissing($listed)) {
+                $this->problems[] = __('admin.import.icity_gone', ['count' => $gone]);
+            }
+
+            return;
+        }
+
         $read = $this->read($reader, $answer);
 
         if (! $read['payload']) {

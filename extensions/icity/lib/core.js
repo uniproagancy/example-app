@@ -6,7 +6,7 @@ const BRAND = 'მწარმოებელი';
 const FIELDS = 'id,name,parent,type,sku,description,short_description,prices,images,categories,attributes,variations,is_in_stock';
 
 export const LISTS = [
-    {key: 'products', path: 'products', query: {orderby: 'id', order: 'asc', _fields: FIELDS}},
+    {key: 'products', path: 'products', query: {catalog_visibility: 'catalog', orderby: 'id', order: 'asc', _fields: FIELDS}},
     {key: 'variations', path: 'products', query: {type: 'variation', orderby: 'id', order: 'asc', _fields: FIELDS}},
     {key: 'categories', path: 'products/categories', query: {_fields: 'id,name,parent'}},
 ];

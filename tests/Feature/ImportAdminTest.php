@@ -127,6 +127,42 @@ class ImportAdminTest extends TestCase
         $this->assertSame('chaidnebi', $created->translate('ka')->slug);
     }
 
+    public function test_phone_cases_are_suggested_the_phone_shelf_before_computer_cases(): void
+    {
+        Category::createUnder(null, 'ქეისები');
+        $phones = Category::createUnder(null, 'მობილურის ჩასადებები');
+        CategoryOptions::flush();
+
+        $this->assertSame($phones->id, array_key_first(CategoryOptions::suggest('აქსესუარები > iPhone აქსესუარები > iPhone ქეისები')));
+        $this->assertNotSame($phones->id, array_key_first(CategoryOptions::suggest('კომპიუტერის ქეისები')));
+    }
+
+    public function test_correcting_a_mapping_moves_the_products_it_had_misplaced(): void
+    {
+        [$supplier, $other] = Supplier::query()->take(2)->get()->all();
+        [$wrong, $right] = Category::query()->take(2)->get()->all();
+        $map = SupplierCategoryMap::query()->create(['supplier_id' => $supplier->id, 'external_name' => 'iPhone ქეისები', 'category_id' => $wrong->id, 'hits' => 3]);
+        [$misplaced, $locked, $shared, $unrelated] = Product::query()->take(4)->get()->all();
+
+        foreach ([$misplaced, $locked, $shared, $unrelated] as $product) {
+            $product->offers()->delete();
+            $product->update(['category_id' => $wrong->id, 'taxonomy_lock' => $product->is($locked)]);
+            $product->offers()->create(['supplier_id' => $supplier->id, 'external_id' => 'C-'.$product->id, 'cost_price' => 10, 'stock' => 1, 'external_category' => $product->is($unrelated) ? 'სხვა რამ' : 'iPhone ქეისები']);
+        }
+
+        $shared->offers()->create(['supplier_id' => $other->id, 'external_id' => 'O-1', 'cost_price' => 10, 'stock' => 1]);
+
+        Livewire::test(ManageSupplierCategoryMaps::class)
+            ->filterTable('mapped', true)
+            ->call('updateTableColumnState', 'category_id', (string) $map->getKey(), $right->id)
+            ->assertNotified();
+
+        $this->assertSame($right->id, $misplaced->fresh()->category_id);
+        $this->assertSame($wrong->id, $locked->fresh()->category_id);
+        $this->assertSame($wrong->id, $shared->fresh()->category_id);
+        $this->assertSame($wrong->id, $unrelated->fresh()->category_id);
+    }
+
     public function test_inline_picker_suggests_categories_by_the_supplier_name_and_searches_all(): void
     {
         $paths = [10 => 'ელექტრონიკა › აქსესუარები › კაბელი', 11 => 'ელექტრონიკა › პროექტორები', 12 => 'სახლი › ჩაიდნები', 13 => 'ელექტრონიკა › კაბელის ადაპტერი'];

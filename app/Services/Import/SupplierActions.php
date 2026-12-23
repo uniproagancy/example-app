@@ -102,8 +102,14 @@ class SupplierActions
             return 0;
         }
 
+        $before = $map->wasChanged('category_id') ? ($map->getPrevious()['category_id'] ?? null) : null;
+
         $products = Product::query()
-            ->whereNull('category_id')
+            ->where(fn ($query) => $query
+                ->whereNull('category_id')
+                ->when($before, fn ($query) => $query->orWhere(fn ($query) => $query
+                    ->where('category_id', $before)
+                    ->whereDoesntHave('offers', fn ($offers) => $offers->where('supplier_id', '!=', $map->supplier_id)))))
             ->where('taxonomy_lock', false)
             ->whereHas('offers', fn ($offers) => $offers
                 ->where('supplier_id', $map->supplier_id)

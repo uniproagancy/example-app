@@ -171,7 +171,9 @@ function fileName(job) {
     return `icity-${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}.json`;
 }
 
-async function write(ids, put, button) {
+async function write(job, put, button) {
+    const ids = job.order;
+
     await put('[');
 
     for (const [index, id] of ids.entries()) {
@@ -180,6 +182,10 @@ async function write(ids, put, button) {
         if (index % 20 === 0) {
             button.textContent = T.writing(index + 1, ids.length);
         }
+    }
+
+    if (job.limit === 0 && job.minPrice === 0 && ids.length) {
+        await put(',' + JSON.stringify({source: 'icity', listing: ids}));
     }
 
     await put(']');
@@ -204,7 +210,7 @@ async function download(button) {
             const file = await handle.createWritable();
 
             try {
-                await write(job.order, text => file.write(text), button);
+                await write(job, text => file.write(text), button);
                 await file.close();
             } catch (error) {
                 await file.abort().catch(() => {});
@@ -212,7 +218,7 @@ async function download(button) {
             }
         } else {
             const pieces = [];
-            await write(job.order, text => pieces.push(text), button);
+            await write(job, text => pieces.push(text), button);
             const url = URL.createObjectURL(new Blob(pieces, {type: 'application/json'}));
             const link = document.createElement('a');
             link.href = url;

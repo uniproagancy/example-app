@@ -296,6 +296,29 @@ class IcityImportTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_a_full_extension_file_empties_the_stock_of_products_gone_from_icity(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->saveJson([$this->record(50), $this->record(51)])->assertSet('saved', 2);
+
+        $this->saveJson([$this->record(50)]);
+        $this->assertSame(5, $this->product(51)->stock);
+
+        $this->saveJson([$this->record(50), ['source' => 'icity', 'listing' => [50]]])
+            ->assertSet('saved', 1)
+            ->assertSee(__('admin.import.icity_gone', ['count' => 1]));
+
+        $this->assertSame(5, $this->product(50)->stock);
+        $this->assertSame(0, $this->product(51)->stock);
+    }
+
+    public function test_products_hidden_from_the_icity_catalogue_are_not_asked_for(): void
+    {
+        $this->runImport();
+
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), 'catalog_visibility=catalog') && ! str_contains($request->url(), 'type=variation'));
+    }
+
     public function test_the_extension_file_under_another_supplier_asks_for_icity(): void
     {
         Filament::setCurrentPanel(Filament::getPanel('admin'));

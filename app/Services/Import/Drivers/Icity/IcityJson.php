@@ -24,6 +24,10 @@ class IcityJson
             return $this->no(__('admin.import.json_not_json'));
         }
 
+        if ($this->listing($json) !== []) {
+            return ['payload' => null, 'errors' => [], 'seen' => []];
+        }
+
         if (($record['source'] ?? null) !== 'icity' || ! is_int($record['product']['id'] ?? null)) {
             return $this->no(__('admin.import.icity_not_ours'));
         }
@@ -49,6 +53,18 @@ class IcityJson
                 'images' => $payload->images,
             ],
         ];
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function listing(string $json): array
+    {
+        if (! preg_match('/^\s*\{\s*"source"\s*:\s*"icity"\s*,\s*"listing"/', $json)) {
+            return [];
+        }
+
+        return array_values(array_filter((array) (json_decode($json, true)['listing'] ?? []), is_int(...)));
     }
 
     /**

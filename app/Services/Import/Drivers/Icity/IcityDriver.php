@@ -151,6 +151,30 @@ class IcityDriver implements HasStockFeed, ImportsEmptyRows, SupplierDriver
     }
 
     /**
+     * @param  array<int, int|string>  $listed
+     */
+    public function retireMissing(array $listed): int
+    {
+        $listed = array_flip(array_map('strval', $listed));
+
+        $gone = ProductOffer::where('supplier_id', $this->supplier->id)
+            ->where('stock', '>', 0)
+            ->with('product')
+            ->get()
+            ->reject(fn (ProductOffer $offer) => isset($listed[$offer->external_id]));
+
+        foreach ($gone as $offer) {
+            $offer->update(['stock' => 0, 'synced_at' => now()]);
+
+            if ($offer->product) {
+                app(ProductImporter::class)->refreshFromOffers($offer->product);
+            }
+        }
+
+        return $gone->count();
+    }
+
+    /**
      * @return array<int, array<string, mixed>>
      */
     protected function items(bool $fresh = false): array
