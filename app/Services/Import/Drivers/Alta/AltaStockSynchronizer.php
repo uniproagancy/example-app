@@ -5,6 +5,7 @@ namespace App\Services\Import\Drivers\Alta;
 use App\Models\Product;
 use App\Models\ProductOffer;
 use App\Models\Supplier;
+use App\Services\Import\ProductImporter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -44,6 +45,10 @@ class AltaStockSynchronizer
                 $quantity = (int) $product->offers()->whereHas('supplier', fn ($query) => $query->where('is_active', true))->sum('stock');
 
                 $product->update(['stock' => $quantity]);
+
+                if ($product->offers()->count() > 1) {
+                    app(ProductImporter::class)->refreshFromOffers($product);
+                }
             }
 
             return [

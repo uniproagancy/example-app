@@ -96,6 +96,10 @@ class ImportPushController extends Controller
             ->with('product')
             ->first();
 
+        if ($offer?->merged_from_id && $offer->product) {
+            return false;
+        }
+
         return ! $offer?->product || $offer->product->images()->count() < $wanted;
     }
 

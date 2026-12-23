@@ -48,6 +48,10 @@ class Product extends Model
     protected static function booted(): void
     {
         static::saving(function (Product $product) {
+            if ($product->merged_into_id && $product->is_active) {
+                $product->is_active = false;
+            }
+
             if ($product->is_active && $product->hidden_by !== null) {
                 $product->hidden_by = null;
             }
@@ -70,6 +74,23 @@ class Product extends Model
     public function offers(): HasMany
     {
         return $this->hasMany(ProductOffer::class);
+    }
+
+    public function mergedInto(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'merged_into_id');
+    }
+
+    public function bestOffer(): ?ProductOffer
+    {
+        $offers = ProductOffer::usable($this->offers()->with('supplier')->get());
+        $priced = $offers->filter(fn (ProductOffer $offer) => (float) $offer->cost_price > 0);
+        $selling = $priced->filter(fn (ProductOffer $offer) => $offer->stock > 0);
+
+        return ($selling->isNotEmpty() ? $selling : $priced)->sortBy([
+            fn (ProductOffer $a, ProductOffer $b) => $a->sellingPrice() <=> $b->sellingPrice(),
+            fn (ProductOffer $a, ProductOffer $b) => ($a->supplier?->priority ?? PHP_INT_MAX) <=> ($b->supplier?->priority ?? PHP_INT_MAX),
+        ])->first();
     }
 
     public function attributeValues(): BelongsToMany

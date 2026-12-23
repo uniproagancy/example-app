@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Products\Tables;
 
 use App\Filament\Support\CategoryOptions;
+use App\Filament\Support\MergeActions;
 use App\Filament\Support\Operators;
 use App\Filament\Support\TrashActions;
 use App\Models\Brand;
@@ -43,6 +44,7 @@ class ProductsTable
     {
         return $table
             ->defaultSort('id', 'desc')
+            ->modifyQueryUsing(fn (Builder $query) => $query->whereNull('products.merged_into_id'))
             ->columns([
                 ImageColumn::make('coverImage.path')
                     ->label('')
@@ -147,6 +149,9 @@ class ProductsTable
                 Filter::make('out_of_stock')
                     ->label(__('admin.products.out_of_stock'))
                     ->query(fn (Builder $query) => $query->where('stock', 0)),
+                Filter::make('merged')
+                    ->label(__('admin.product_duplicates.merged_filter'))
+                    ->query(fn (Builder $query) => $query->whereHas('offers', fn (Builder $offers) => $offers->whereNotNull('merged_from_id'))),
                 TrashedFilter::make(),
             ])
             ->recordActions([
@@ -167,6 +172,8 @@ class ProductsTable
             ->toolbarActions([
                 BulkActionGroup::make([
                     static::bulkEditAction()
+                        ->hidden(fn (): bool => Operators::active()),
+                    MergeActions::bulk()
                         ->hidden(fn (): bool => Operators::active()),
                     BulkAction::make('activate')
                         ->hidden(fn (): bool => Operators::active())

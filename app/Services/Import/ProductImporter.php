@@ -35,6 +35,10 @@ class ProductImporter
 
         [$product, $isNew] = $this->write($supplier, $payload, $insist);
 
+        if ($product && $this->joined($supplier, $payload)) {
+            return $product;
+        }
+
         $wanted = min(count($payload->images), ImageDownloader::MAX_IMAGES);
 
         if ($product && $wanted > 0 && ($supplier->driver === AltaDriver::class || $isNew || $product->images()->count() < $wanted)) {
@@ -185,14 +189,18 @@ class ProductImporter
                 'stock' => $payload->stock,
             ]);
 
-            $this->fillTaxonomy($product, $supplier, $payload);
+            $joined = ! $isNew && $this->joined($supplier, $payload);
 
-            $product->weight ??= $payload->weight;
-            $product->is_preorder = $payload->isPreorder;
-            $product->release_date = $payload->releaseDate;
+            if (! $joined) {
+                $this->fillTaxonomy($product, $supplier, $payload);
 
-            if ($payload->variantGroup) {
-                $product->variant_group = $payload->variantGroup;
+                $product->weight ??= $payload->weight;
+                $product->is_preorder = $payload->isPreorder;
+                $product->release_date = $payload->releaseDate;
+
+                if ($payload->variantGroup) {
+                    $product->variant_group = $payload->variantGroup;
+                }
             }
 
             $product->synced_at = now();
@@ -213,8 +221,12 @@ class ProductImporter
             );
 
             $this->refreshFromOffers($product);
-            $this->syncTranslations($product, $payload);
-            $this->syncSpecs($product, $supplier, $payload);
+
+            if (! $joined) {
+                $this->syncTranslations($product, $payload);
+                $this->syncSpecs($product, $supplier, $payload);
+            }
+
             Catalog::flush();
 
             if (! $product->category_id) {
@@ -234,8 +246,22 @@ class ProductImporter
         });
     }
 
+    protected function joined(Supplier $supplier, ProductPayload $payload): bool
+    {
+        return ProductOffer::query()
+            ->where('supplier_id', $supplier->id)
+            ->where('external_id', $payload->externalId)
+            ->whereNotNull('merged_from_id')
+            ->whereHas('product')
+            ->exists();
+    }
+
     protected function deletedByAdmin(Supplier $supplier, ProductPayload $payload): bool
     {
+        if ($this->joined($supplier, $payload)) {
+            return false;
+        }
+
         return Product::onlyTrashed()
             ->where(fn ($query) => $query
                 ->when($this->matchesBySku($supplier), fn ($query) => $query->where('sku', $payload->sku))
@@ -280,14 +306,8 @@ class ProductImporter
 
     public function refreshFromOffers(Product $product): void
     {
-        $offers = $product->offers()->with('supplier')->get();
-        $priced = $offers->filter(fn (ProductOffer $offer) => (float) $offer->cost_price > 0);
-        $selling = $priced->filter(fn (ProductOffer $offer) => $offer->stock > 0);
-
-        $best = ($selling->isNotEmpty() ? $selling : $priced)->sortBy([
-            fn (ProductOffer $a, ProductOffer $b) => $this->sellingPrice($a, (float) $a->cost_price) <=> $this->sellingPrice($b, (float) $b->cost_price),
-            fn (ProductOffer $a, ProductOffer $b) => ($a->supplier?->priority ?? PHP_INT_MAX) <=> ($b->supplier?->priority ?? PHP_INT_MAX),
-        ])->first();
+        $offers = ProductOffer::usable($product->offers()->with('supplier')->get());
+        $best = $product->bestOffer();
 
         $product->stock = (int) $offers->sum('stock');
 
@@ -295,7 +315,7 @@ class ProductImporter
             $product->cost_price = $best->cost_price;
 
             if (! $product->price_lock) {
-                $product->price = $this->sellingPrice($best, (float) $best->cost_price);
+                $product->price = $best->sellingPrice();
                 $product->old_price = $this->strikeThrough($best, (float) $product->price);
             }
         }

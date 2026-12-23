@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Product;
 use App\Models\ProductSpec;
 use App\Support\Warranty;
 use App\Services\Facebook\Pixel;
@@ -23,7 +24,7 @@ new class extends Component
         $product = Catalog::findBySlug($slug);
 
         if (! $product) {
-            $product = Catalog::findBySlugInAnyLocale($slug);
+            $product = Catalog::findBySlugInAnyLocale($slug) ?? $this->mergedProduct($slug);
 
             abort_unless($product, 404);
 
@@ -41,6 +42,16 @@ new class extends Component
             'name' => $product['name'],
             'price' => (float) $product['price'],
         ]));
+    }
+
+    protected function mergedProduct(string $slug): ?array
+    {
+        $mainId = Product::query()
+            ->whereNotNull('merged_into_id')
+            ->whereHas('translations', fn ($query) => $query->where('slug', $slug))
+            ->value('merged_into_id');
+
+        return $mainId ? Catalog::find($mainId) : null;
     }
 
     public function render()

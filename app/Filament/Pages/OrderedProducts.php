@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Support\AdminOnlyPage;
 use App\Models\OrderItem;
+use App\Models\ProductOffer;
 use App\Models\Supplier;
 use App\Support\Catalog;
 use BackedEnum;
@@ -165,7 +166,7 @@ class OrderedProducts extends Page implements HasTable
                     ->copyable(),
                 TextColumn::make('cost')
                     ->label(__('admin.ordered_products.cost'))
-                    ->state(fn (OrderItem $record): ?string => ($cost = $this->offersOf($record)->min('cost_price') ?? $record->product?->cost_price) !== null ? Catalog::money((float) $cost) : null)
+                    ->state(fn (OrderItem $record): ?string => ($cost = $this->offersOf($record)->first()?->cost_price ?? $record->product?->cost_price) !== null ? Catalog::money((float) $cost) : null)
                     ->placeholder('—'),
                 TextColumn::make('unit_price')
                     ->label(__('admin.ordered_products.sold_for'))
@@ -335,7 +336,7 @@ class OrderedProducts extends Page implements HasTable
 
         return '(select suppliers.name from product_offers inner join suppliers on suppliers.id = product_offers.supplier_id'
             .' where product_offers.product_id = order_items.product_id'.$only
-            .' order by product_offers.cost_price asc, product_offers.id asc limit 1)';
+            .' order by case when product_offers.stock > 0 and suppliers.is_active = 1 and suppliers.deleted_at is null then 0 else 1 end, product_offers.cost_price asc, product_offers.id asc limit 1)';
     }
 
     protected function whereSupplierName(Builder $query, string $name): Builder
@@ -362,7 +363,7 @@ class OrderedProducts extends Page implements HasTable
 
     protected function offersOf(OrderItem $record)
     {
-        $offers = $record->product?->offers ?? collect();
+        $offers = ProductOffer::forPurchase($record->product?->offers ?? collect());
 
         return ctype_digit($this->supplier) ? $offers->where('supplier_id', (int) $this->supplier)->values() : $offers;
     }

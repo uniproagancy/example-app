@@ -4,6 +4,7 @@ namespace App\Filament\Courier\Pages;
 
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\ProductOffer;
 use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -104,12 +105,17 @@ class Pickups extends Page
 
     public function supplierOf(OrderItem $item): ?string
     {
-        return $item->product?->offers->sortBy('cost_price')->first()?->supplier?->name;
+        return $this->offerOf($item)?->supplier?->name;
     }
 
     public function supplierCodeOf(OrderItem $item): ?string
     {
-        return $item->product?->offers->sortBy('cost_price')->first()?->external_id;
+        return $this->offerOf($item)?->external_id;
+    }
+
+    protected function offerOf(OrderItem $item): ?ProductOffer
+    {
+        return $item->product ? ProductOffer::forPurchase($item->product->offers)->first() : null;
     }
 
     protected function placeOf(OrderItem $item): string
