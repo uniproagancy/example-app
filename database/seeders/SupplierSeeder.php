@@ -17,6 +17,7 @@ class SupplierSeeder extends Seeder
             EliteSupplierSeeder::class,
             ElitlightSupplierSeeder::class,
             GldgSupplierSeeder::class,
+            IcitySupplierSeeder::class,
             IngcoSupplierSeeder::class,
             KontaktSupplierSeeder::class,
             MagiToysSupplierSeeder::class,

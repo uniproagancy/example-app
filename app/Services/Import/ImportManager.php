@@ -36,6 +36,11 @@ class ImportManager
 
         $ids = $driver->ids();
         $empty = $this->settleEmptyRows($supplier);
+
+        if ($driver instanceof ImportsEmptyRows && $driver->importsEmptyRows()) {
+            $empty = [];
+        }
+
         $wanted = $only === null ? null : array_flip(array_map('strval', $only));
         $queued = 0;
         $pending = [];
