@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ka">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ELIO · iCity</title>
+    <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<main>
+    <h1>ELIO · iCity</h1>
+
+    <section>
+        <h2>1. შეგროვება</h2>
+        <fieldset id="options">
+            <label class="inline">მინიმალური ფასი <input id="min-price" type="number" min="0" step="1" value="0"> ₾ <span class="hint">ამაზე იაფი პროდუქტი ფაილში არ ჩაიწერება</span></label>
+            <label class="inline">რაოდენობა <input id="limit" type="number" min="0" value="0"> <span class="hint">0 = ყველა; საცდელად ჩაწერე 3</span></label>
+            <label class="inline">პაუზა მოთხოვნებს შორის <input id="pause-ms" type="number" min="300" max="10000" step="100" value="700"> მწ</label>
+            <label><input id="photos" type="checkbox" checked> ფოტოებით <span class="hint">(მოხსენი, თუ მხოლოდ ფასებსა და მარაგს აახლებ)</span></label>
+        </fieldset>
+
+        <div class="buttons">
+            <button id="start" type="button">დაწყება</button>
+            <button id="pause" type="button" hidden>პაუზა</button>
+            <button id="resume" type="button" hidden>გაგრძელება</button>
+        </div>
+
+        <p id="alert" class="alert" hidden></p>
+        <p id="state" class="info"></p>
+        <progress id="progress" value="0" max="1"></progress>
+        <ul id="counts" class="counts"></ul>
+    </section>
+
+    <section>
+        <h2>2. ჩამოტვირთვა</h2>
+        <p class="hint">ფაილი აიტვირთება elivo.ge-ს ადმინში: JSON იმპორტი, მომწოდებელი „iCity“.</p>
+        <p id="size" class="info"></p>
+        <div id="downloads" class="buttons"></div>
+        <p id="download-info" class="info"></p>
+    </section>
+
+    <section>
+        <details>
+            <summary>პრობლემები <span id="problem-count"></span></summary>
+            <ul id="problems" class="problems"></ul>
+        </details>
+    </section>
+</main>
+<script type="module" src="panel.js"></script>
+</body>
+</html>

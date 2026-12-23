@@ -12,6 +12,8 @@ use App\Services\Import\Drivers\Alta\AltaJsonAssets;
 use App\Services\Import\Drivers\Alta\AltaPaste;
 use App\Services\Import\Drivers\Gldg\GldgDriver;
 use App\Services\Import\Drivers\Gldg\GldgJson;
+use App\Services\Import\Drivers\Icity\IcityDriver;
+use App\Services\Import\Drivers\Icity\IcityJson;
 use App\Services\Import\Drivers\Zoommer\ZoommerDriver;
 use App\Services\Import\Drivers\Zoommer\ZoommerJson;
 use App\Services\Import\ImageDownloader;
@@ -461,7 +463,7 @@ class ImportJson extends Page
             ->send();
     }
 
-    protected function saveOne(ProductImporter $importer, Supplier $supplier, AltaJson|GldgJson|ZoommerJson $reader, AltaJsonAssets $assets, string $answer, int $number, bool $alone): void
+    protected function saveOne(ProductImporter $importer, Supplier $supplier, AltaJson|GldgJson|IcityJson|ZoommerJson $reader, AltaJsonAssets $assets, string $answer, int $number, bool $alone): void
     {
         $read = $this->read($reader, $answer);
 
@@ -540,17 +542,22 @@ class ImportJson extends Page
             ->action(fn () => $this->js($this->continueScript()));
     }
 
-    protected function reader(Supplier $supplier): AltaJson|GldgJson|ZoommerJson
+    protected function reader(Supplier $supplier): AltaJson|GldgJson|IcityJson|ZoommerJson
     {
         return match ($supplier->driver) {
             ZoommerDriver::class => new ZoommerJson($supplier),
             GldgDriver::class => new GldgJson($supplier),
+            IcityDriver::class => new IcityJson($supplier),
             default => new AltaJson($supplier),
         };
     }
 
-    protected function read(AltaJson|GldgJson|ZoommerJson $reader, string $answer): array
+    protected function read(AltaJson|GldgJson|IcityJson|ZoommerJson $reader, string $answer): array
     {
+        if (! $reader instanceof IcityJson && preg_match('/^\s*\{\s*"source"\s*:\s*"icity"/', $answer)) {
+            return ['payload' => null, 'errors' => [__('admin.import.icity_wrong_supplier')], 'seen' => [], 'assets' => null, 'given' => null];
+        }
+
         $read = $reader->read($answer);
         $read['assets'] = null;
         $read['given'] = null;
@@ -559,11 +566,11 @@ class ImportJson extends Page
             return $read;
         }
 
-        if ($reader instanceof ZoommerJson) {
+        if ($reader instanceof ZoommerJson || $reader instanceof IcityJson) {
             try {
                 $read['given'] = $read['payload'] ? $reader->assets($answer, $read['payload']->images) : null;
             } catch (ValidationException) {
-                $read['errors'][] = __('admin.import.zoommer_invalid_export');
+                $read['errors'][] = __($reader instanceof IcityJson ? 'admin.import.icity_invalid_export' : 'admin.import.zoommer_invalid_export');
                 $read['payload'] = null;
             }
 

@@ -24,13 +24,25 @@ class IcityClient
 
     protected int $memoAt = 0;
 
+    protected bool $held = false;
+
     public function __construct(protected array $config = []) {}
+
+    public function hold(array $feed): void
+    {
+        $this->memo = $feed;
+        $this->held = true;
+    }
 
     /**
      * @return array{products: array<int, array<string, mixed>>, variations: array<int, array<string, mixed>>, categories: array<int, array{name: string, parent: int}>}
      */
     public function feed(bool $fresh = false): array
     {
+        if ($this->held) {
+            return $this->memo;
+        }
+
         if (! $fresh && $this->memo !== null && now()->timestamp - $this->memoAt < self::MEMO_SECONDS) {
             return $this->memo;
         }

@@ -2,21 +2,27 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\ImportJson;
 use App\Models\Product;
 use App\Models\ProductOffer;
 use App\Models\Supplier;
 use App\Models\SupplierCategoryMap;
 use App\Models\SupplierStock;
+use App\Models\User;
+use App\Services\Import\Drivers\Alta\AltaDriver;
 use App\Services\Import\Drivers\Icity\IcityDescription;
 use App\Services\Import\Drivers\Icity\IcityDriver;
+use App\Services\Import\Drivers\Icity\IcityJson;
 use App\Services\Import\ImportManager;
 use App\Services\Import\SourceUnavailable;
 use App\Services\Import\SupplierActions;
 use Database\Seeders\IcitySupplierSeeder;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class IcityImportTest extends TestCase
@@ -238,5 +244,78 @@ class IcityImportTest extends TestCase
                 $this->assertSame(5, SupplierStock::where('supplier_id', $this->supplier->id)->where('external_id', '10')->value('quantity'));
             }
         }
+    }
+
+    protected function record(int $id, array $with = [], bool $photo = true): array
+    {
+        $product = $this->item($id, 'iPhone 18 Pro', ['price' => '4000', 'brand' => 'By Apple', 'categories' => [4], ...$with]);
+        $product['categories'] = [4];
+        $product['images'] = ["https://icity.ge/wp-content/uploads/{$id}.webp", "https://icity.ge/wp-content/uploads/{$id}-2.webp"];
+        $png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+        return array_filter([
+            'source' => 'icity',
+            'id' => $id,
+            'product' => $product,
+            'variation' => null,
+            'categories' => ['4' => ['name' => 'iPhone', 'parent' => 0]],
+            'brands' => [],
+            'iapiAssets' => $photo ? [['url' => $product['images'][0], 'base64' => $png]] : null,
+        ], fn ($value) => $value !== null);
+    }
+
+    protected function saveJson(array $records): mixed
+    {
+        return Livewire::actingAs(User::factory()->admin()->create())
+            ->test(ImportJson::class)
+            ->set('data.supplier_id', $this->supplier->id)
+            ->set('data.json', json_encode($records))
+            ->call('look')
+            ->call('startSaving');
+    }
+
+    public function test_the_extension_file_saves_products_without_asking_icity_for_anything(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->supplier->update(['config' => [...$this->supplier->config, 'require_image' => true]]);
+
+        $this->saveJson([$this->record(50), $this->record(51, ['in_stock' => false], false), $this->record(52, [], false)])
+            ->assertSet('saved', 1);
+
+        $this->assertSame(1, $this->product(50)->images()->count());
+        $this->assertSame('Apple', $this->product(50)->brand->name);
+        $this->assertNull($this->product(51));
+        $this->assertNull($this->product(52));
+
+        $this->saveJson([$this->record(50, ['price' => '3900', 'in_stock' => false], false), $this->record(51, ['in_stock' => false], false)])
+            ->assertSet('saved', 1);
+
+        $this->assertEquals(3900, $this->product(50)->price);
+        $this->assertSame(0, $this->product(50)->stock);
+        $this->assertSame(1, $this->product(50)->images()->count());
+        Http::assertNothingSent();
+    }
+
+    public function test_the_extension_file_under_another_supplier_asks_for_icity(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $other = Supplier::query()->create(['code' => 'other', 'name' => 'Other', 'driver' => AltaDriver::class, 'is_active' => true]);
+
+        Livewire::actingAs(User::factory()->admin()->create())
+            ->test(ImportJson::class)
+            ->set('data.supplier_id', $other->id)
+            ->set('data.json', json_encode([$this->record(50)]))
+            ->call('look')
+            ->assertSet('valid', 0)
+            ->assertSet('preview', [])
+            ->assertSee(__('admin.import.icity_wrong_supplier'));
+    }
+
+    public function test_a_file_from_somewhere_else_is_refused(): void
+    {
+        $read = (new IcityJson($this->supplier))->read('{"product":{"id":5,"name":"x"}}');
+
+        $this->assertNull($read['payload']);
+        $this->assertSame([__('admin.import.icity_not_ours')], $read['errors']);
     }
 }

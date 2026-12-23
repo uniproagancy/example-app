@@ -133,6 +133,24 @@ class IcityDriver implements HasStockFeed, ImportsEmptyRows, SupplierDriver
     }
 
     /**
+     * @param  array<string, mixed>  $record
+     */
+    public function payloadFromRecord(array $record): ?ProductPayload
+    {
+        $product = (array) $record['product'];
+        $variation = is_array($record['variation'] ?? null) ? $record['variation'] : null;
+
+        $this->client->hold([
+            'products' => [(int) $product['id'] => $product],
+            'variations' => $variation ? [(int) $variation['id'] => $variation] : [],
+            'categories' => array_filter((array) ($record['categories'] ?? []), is_array(...)),
+            'brands' => array_filter((array) ($record['brands'] ?? []), is_string(...)),
+        ]);
+
+        return $this->fetch((string) ($variation['id'] ?? $product['id']));
+    }
+
+    /**
      * @return array<int, array<string, mixed>>
      */
     protected function items(bool $fresh = false): array
@@ -358,10 +376,13 @@ class IcityDriver implements HasStockFeed, ImportsEmptyRows, SupplierDriver
      */
     protected function knownBrands(): array
     {
-        return collect($this->client->feed()['products'])
+        $feed = $this->client->feed();
+
+        return collect($feed['products'])
             ->flatMap(fn (array $product) => $product['attributes'] ?? [])
             ->where('name', self::BRAND)
             ->flatMap(fn (array $attribute) => array_column($attribute['terms'] ?? [], 'name'))
+            ->merge($feed['brands'] ?? [])
             ->unique()
             ->map($this->brandName(...))
             ->values()

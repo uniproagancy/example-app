@@ -1,0 +1,25 @@
+{
+    "manifest_version": 3,
+    "name": "ELIO · iCity",
+    "description": "iCity-ს პროდუქტების შეგროვება და JSON ფაილის მომზადება elivo.ge-ს ადმინისთვის.",
+    "version": "1.0.0",
+    "minimum_chrome_version": "120",
+    "permissions": [
+        "scripting",
+        "storage",
+        "unlimitedStorage"
+    ],
+    "host_permissions": [
+        "https://icity.ge/*"
+    ],
+    "background": {
+        "service_worker": "background.js",
+        "type": "module"
+    },
+    "action": {
+        "default_title": "ELIO · iCity"
+    },
+    "content_security_policy": {
+        "extension_pages": "script-src 'self'; object-src 'none'"
+    }
+}
