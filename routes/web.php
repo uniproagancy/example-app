@@ -76,6 +76,10 @@ Route::prefix(LaravelLocalization::setLocale())
 
         Route::livewire('promotions/{campaign}', 'pages::catalog')->name('promotions.show')->middleware(CacheGuestPages::class);
 
+        Route::livewire('offers', 'pages::offers')->name('offers')->middleware(CacheGuestPages::class);
+
+        Route::livewire('offers/{offer}', 'pages::offer')->name('offers.show')->middleware(CacheGuestPages::class);
+
         Route::livewire('info/{slug}', 'pages::info')->name('page')->middleware(CacheGuestPages::class);
 
         Route::livewire('checkout', 'pages::checkout')->name('checkout');

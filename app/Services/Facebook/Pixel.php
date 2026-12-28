@@ -26,6 +26,14 @@ class Pixel
 
     protected const TIMEOUT = 5;
 
+    protected const BOTS = [
+        'bot', 'crawl', 'spider', 'slurp', 'facebookexternalhit', 'facebookcatalog',
+        'meta-externalagent', 'headless', 'preview', 'monitor', 'curl', 'wget',
+        'python-requests', 'go-http-client', 'okhttp', 'axios', 'guzzle',
+        'lighthouse', 'pagespeed', 'ahrefs', 'semrush', 'mj12', 'dotbot',
+        'petalbot', 'yandex', 'bingpreview', 'whatsapp', 'telegrambot',
+    ];
+
     protected array $sent = [];
 
     public function endpoint(): string
@@ -60,6 +68,13 @@ class Pixel
     public function consented(): bool
     {
         return ! $this->staff() && ! Consent::denied();
+    }
+
+    public function isBot(): bool
+    {
+        $agent = request()->userAgent();
+
+        return blank($agent) || Str::contains(Str::lower($agent), self::BOTS);
     }
 
     public function testMode(): bool
@@ -116,9 +131,16 @@ class Pixel
         ]);
     }
 
-    public function search(string $term): array
+    /**
+     * @param  array<int, int|string>  $productIds
+     */
+    public function search(string $term, array $productIds = []): array
     {
-        return $this->pair('Search', 'sr', ['search_string' => $term]);
+        return $this->pair('Search', 'sr', array_filter([
+            'search_string' => $term,
+            'content_type' => $productIds ? 'product' : null,
+            'content_ids' => array_map(strval(...), $productIds),
+        ]));
     }
 
     public function lead(array $identity = []): array
@@ -128,9 +150,19 @@ class Pixel
 
     public function quickLead(Order $order): array
     {
+        return $this->orderEvent('Lead', 'ld', $order);
+    }
+
+    public function addPaymentInfo(Order $order): array
+    {
+        return $this->orderEvent('AddPaymentInfo', 'pi', $order);
+    }
+
+    protected function orderEvent(string $event, string $prefix, Order $order): array
+    {
         $order->loadMissing('items');
 
-        return $this->pair('Lead', 'ld', [
+        return $this->pair($event, $prefix, [
             'content_type' => 'product',
             'content_ids' => $order->items->map(fn ($item) => (string) $item->product_id)->all(),
             'content_name' => (string) $order->items->first()?->name,
@@ -370,7 +402,7 @@ class Pixel
         ?string $eventId = null,
         array $identity = [],
     ): ?array {
-        if (! $this->enabled()) {
+        if (! $this->enabled() || $this->isBot()) {
             return null;
         }
 
@@ -409,7 +441,7 @@ class Pixel
         $payload = [
             'event_name' => $event,
             'event_time' => $snapshot?->occurred_at?->getTimestamp() ?? time(),
-            'event_source_url' => $snapshot?->source_url ?? request()->url(),
+            'event_source_url' => $snapshot?->source_url ?? $this->pageUrl(),
             'action_source' => $snapshot?->action_source ?: 'website',
             'user_data' => $snapshot?->user_data ?: $this->userData($identity, $snapshot),
         ];
@@ -481,6 +513,15 @@ class Pixel
         }
 
         return array_merge($data, $this->hashedIdentity($identity));
+    }
+
+    protected function pageUrl(): string
+    {
+        $page = strtok((string) request()->headers->get('referer'), '?#');
+
+        return request()->hasHeader('X-Livewire') && $page && parse_url($page, PHP_URL_HOST) === request()->getHost()
+            ? $page
+            : request()->url();
     }
 
     public function browserData(): array

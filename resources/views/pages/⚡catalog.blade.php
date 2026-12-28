@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Campaign;
+use App\Services\Facebook\Pixel;
 use App\Support\Catalog;
 use App\Support\CategoryTree;
 use App\Support\Locales;
@@ -94,6 +95,18 @@ new class extends Component
         }
 
         $this->normalize();
+        $this->trackSearch();
+    }
+
+    protected function trackSearch(): void
+    {
+        $term = trim($this->search);
+
+        if (mb_strlen($term) < 2) {
+            return;
+        }
+
+        $this->dispatch('pixel', app(Pixel::class)->search($term, $this->matched->take(10)->pluck('id')->all()));
     }
 
     public function updated(string $property): void

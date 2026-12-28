@@ -12,6 +12,7 @@ use App\Services\Facebook\Pixel;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -208,5 +209,96 @@ class PixelTest extends TestCase
         $this->enable();
         $this->artisan('pixel:test')->assertSuccessful();
         $this->assertCount(1, $this->events('ViewContent'));
+    }
+
+    public function test_bots_opening_a_product_or_searching_are_not_reported(): void
+    {
+        $this->refreshApplicationWithLocale('ka');
+        $this->enable();
+
+        foreach (['Mozilla/5.0 (compatible; Googlebot/2.1)', 'facebookexternalhit/1.1'] as $agent) {
+            $this->withHeader('User-Agent', $agent)->get('/ka/product/apple-iphone-16-pro')->assertOk();
+            $this->withHeader('User-Agent', $agent)->get('/ka/catalog?q=iphone')->assertOk();
+        }
+
+        Http::assertNothingSent();
+    }
+
+    public function test_add_to_cart_reports_the_page_the_visitor_was_on(): void
+    {
+        $this->refreshApplicationWithLocale('ka');
+        $this->enable();
+
+        $sourceFor = function (string $referer): string {
+            $this->app->instance('request', HttpRequest::create(url('/ka/livewire/update'), 'POST', server: [
+                'HTTP_X_LIVEWIRE' => '1',
+                'HTTP_REFERER' => $referer,
+                'HTTP_USER_AGENT' => 'Mozilla/5.0 (iPhone) Safari',
+            ]));
+
+            return app(Pixel::class)->capture('AddToCart')['event_source_url'];
+        };
+
+        $this->assertSame(url('/ka/product/jbl'), $sourceFor(url('/ka/product/jbl').'?utm_source=fb'));
+        $this->assertStringNotContainsString('evil.example', $sourceFor('https://evil.example/page'));
+    }
+
+    public function test_real_visitor_ip_is_used_only_when_the_request_comes_through_cloudflare(): void
+    {
+        $this->refreshApplicationWithLocale('ka');
+        $this->enable();
+
+        foreach (['172.70.1.1', '203.0.113.9'] as $address) {
+            $this->withServerVariables(['REMOTE_ADDR' => $address])
+                ->withHeader('X-Forwarded-For', '1.2.3.4, 5.5.5.5')
+                ->get('/ka/product/apple-iphone-16-pro')
+                ->assertOk();
+        }
+
+        $this->assertSame(['5.5.5.5', '203.0.113.9'], array_map(
+            fn (array $event) => $event['user_data']['client_ip_address'],
+            $this->events('ViewContent'),
+        ));
+    }
+
+    public function test_catalog_search_is_reported_with_the_found_products(): void
+    {
+        $this->refreshApplicationWithLocale('ka');
+        $this->enable();
+
+        $this->get('/ka/catalog')->assertOk();
+        $this->assertCount(0, $this->events('Search'));
+
+        $this->get('/ka/catalog?q=iphone')->assertOk();
+
+        $searches = $this->events('Search');
+        $this->assertCount(1, $searches);
+        $this->assertSame('iphone', $searches[0]['custom_data']['search_string']);
+        $this->assertContains((string) Product::query()->where('sku', 'ip16')->sole()->id, $searches[0]['custom_data']['content_ids']);
+    }
+
+    public function test_placing_a_cash_order_sends_payment_info_but_not_a_purchase(): void
+    {
+        $this->refreshApplicationWithLocale('ka');
+        $this->enable();
+        session(['cart' => [(string) Product::query()->where('sku', 'jbl')->sole()->id => 1]]);
+
+        Livewire::test('pages::checkout')
+            ->set('firstName', 'ნინო')
+            ->set('lastName', 'ბერიძე')
+            ->set('phone', '+995 555 12 34 56')
+            ->set('email', 'nino@mail.ge')
+            ->set('address', 'ჭავჭავაძის გამზ. 21')
+            ->set('payment', 'cash')
+            ->call('placeOrder')
+            ->assertHasNoErrors()
+            ->assertDispatched('pixel');
+
+        $events = $this->events('AddPaymentInfo');
+        $this->assertCount(1, $events);
+        $this->assertSame(hash('sha256', '995555123456'), $events[0]['user_data']['ph']);
+        $this->assertSame(hash('sha256', 'nino@mail.ge'), $events[0]['user_data']['em']);
+        $this->assertEquals(Order::query()->sole()->total, $events[0]['custom_data']['value']);
+        $this->assertCount(0, $this->events('Purchase'));
     }
 }

@@ -7,7 +7,6 @@ use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Cookie;
-use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 class TrackPageView
@@ -19,14 +18,6 @@ class TrackPageView
         'feed/*',
         'storage/*', 'build/*',
         'sitemap.xml', 'robots.txt', 'up',
-    ];
-
-    protected const BOTS = [
-        'bot', 'crawl', 'spider', 'slurp', 'facebookexternalhit', 'facebookcatalog',
-        'meta-externalagent', 'headless', 'preview', 'monitor', 'curl', 'wget',
-        'python-requests', 'go-http-client', 'okhttp', 'axios', 'guzzle',
-        'lighthouse', 'pagespeed', 'ahrefs', 'semrush', 'mj12', 'dotbot',
-        'petalbot', 'yandex', 'bingpreview', 'whatsapp', 'telegrambot',
     ];
 
     protected const FBP_DAYS = 90;
@@ -98,11 +89,6 @@ class TrackPageView
             return false;
         }
 
-        return ! $this->isBot($request->userAgent());
-    }
-
-    protected function isBot(?string $agent): bool
-    {
-        return blank($agent) || Str::contains(Str::lower($agent), self::BOTS);
+        return ! $this->pixel->isBot();
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Campaign;
+use App\Models\Offer;
 use App\Models\Page;
 use App\Support\Catalog;
 use App\Support\CategoryTree;
@@ -85,10 +86,16 @@ class SeoController extends Controller
         $campaigns = Campaign::listing()
             ->map(fn (array $campaign) => ['alternates' => $this->localized(fn () => '/promotions/'.$campaign['slug']), 'images' => []]);
 
+        $offers = Offer::listing();
+
+        $offerPages = $offers
+            ->map(fn (array $offer) => ['alternates' => $this->localized(fn () => '/offers/'.$offer['slug']), 'images' => []])
+            ->when($offers->isNotEmpty(), fn (Collection $entries) => $entries->prepend(['alternates' => $this->localized(fn () => '/offers'), 'images' => []]));
+
         $brands = Catalog::brandPages()
             ->map(fn (array $brand) => ['alternates' => $this->localized(fn () => '/brands/'.$brand['slug']), 'images' => []]);
 
-        return $static->concat($pages)->concat($campaigns)->concat($categories)->concat($brands)->concat($products)
+        return $static->concat($pages)->concat($campaigns)->concat($offerPages)->concat($categories)->concat($brands)->concat($products)
             ->filter(fn (array $entry) => $entry['alternates'] !== []);
     }
 

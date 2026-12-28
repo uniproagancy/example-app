@@ -276,10 +276,19 @@ new class extends Component
         $this->dispatch('cart-refresh');
 
         app(OrderNotifier::class)->placed($order);
-        app(Pixel::class)->snapshotForOrder($order);
+
+        $pixel = app(Pixel::class);
+        $pixel->snapshotForOrder($order);
+        $paymentInfo = $pixel->addPaymentInfo($order);
 
         $order->rememberInSession();
         $step = app(BankHandoff::class)->begin($order);
+
+        if ($step['type'] !== 'none') {
+            $pixel->flash($paymentInfo);
+        } else {
+            $this->dispatch('pixel', $paymentInfo);
+        }
 
         if ($step['type'] === 'redirect') {
             $this->redirect($step['url']);
