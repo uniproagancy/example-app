@@ -16,6 +16,7 @@ use App\Models\CategoryTranslation;
 use App\Models\Product;
 use App\Support\Catalog;
 use App\Support\CategoryTree;
+use App\Support\Companions;
 use App\Support\Warranty;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -126,6 +127,18 @@ class CategoryResource extends Resource
                                 ->options(fn (?Category $record) => CategoryOptions::paths($record?->getKey()))
                                 ->searchable()
                                 ->live(),
+                            Select::make('companions')
+                                ->label(__('admin.categories.companions'))
+                                ->helperText(__('admin.categories.companions_help'))
+                                ->multiple()
+                                ->searchable()
+                                ->options(fn () => CategoryOptions::paths())
+                                ->afterStateHydrated(fn (Select $component, ?Category $record) => $component->state($record?->companions()->pluck('categories.id')->all() ?? []))
+                                ->saveRelationshipsUsing(function (Category $record, ?array $state): void {
+                                    $record->companions()->sync(collect($state ?? [])->values()->mapWithKeys(fn ($id, int $position) => [(int) $id => ['position' => $position]])->all());
+                                    Companions::flush();
+                                })
+                                ->dehydrated(false),
                             Select::make('icon')
                                 ->label(__('admin.common.icon'))
                                 ->options(static::iconOptions())

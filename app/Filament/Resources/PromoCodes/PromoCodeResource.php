@@ -66,6 +66,17 @@ class PromoCodeResource extends Resource
                     ->numeric()
                     ->minValue(0)
                     ->suffix('₾'),
+                TextInput::make('max_discount')
+                    ->label(__('admin.promo_codes.max_discount'))
+                    ->helperText(__('admin.promo_codes.max_discount_help'))
+                    ->numeric()
+                    ->minValue(1)
+                    ->suffix('₾'),
+                TextInput::make('max_uses')
+                    ->label(__('admin.promo_codes.max_uses'))
+                    ->helperText(__('admin.promo_codes.max_uses_help'))
+                    ->integer()
+                    ->minValue(1),
                 Toggle::make('is_active')
                     ->label(__('admin.common.is_active'))
                     ->default(true)

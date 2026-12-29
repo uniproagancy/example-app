@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\LogsActivity;
 use App\Services\Orders\OrderNotifier;
 use App\Support\Locales;
+use App\Support\Referrals;
 use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -68,6 +69,7 @@ class Order extends Model
 
             if ($order->wasChanged('status')) {
                 app(OrderNotifier::class)->statusChanged($order);
+                rescue(fn () => Referrals::statusChanged($order));
             }
         });
     }

@@ -79,6 +79,11 @@ class Category extends Model
         return $this->belongsToMany(Attribute::class, 'attribute_category')->withTimestamps();
     }
 
+    public function companions(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'category_companions', 'category_id', 'companion_id')->withPivot('position')->orderByPivot('position');
+    }
+
     public function ancestorIds(): array
     {
         $ids = [];

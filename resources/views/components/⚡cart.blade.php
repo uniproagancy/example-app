@@ -3,7 +3,9 @@
 use App\Support\Cart;
 use App\Services\Facebook\Pixel;
 use App\Support\Catalog;
+use App\Support\Companions;
 use App\Support\ProductServices;
+use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -85,6 +87,12 @@ new class extends Component
     }
 
     #[Computed]
+    public function companions(): Collection
+    {
+        return Companions::forCart($this->lines);
+    }
+
+    #[Computed]
     public function total(): int
     {
         return (int) collect($this->lines)->sum('subtotal');
@@ -100,7 +108,7 @@ new class extends Component
     {
         $this->items = Cart::store($this->items);
 
-        unset($this->lines, $this->total, $this->count);
+        unset($this->lines, $this->total, $this->count, $this->companions);
 
         $this->dispatch('cart-updated', items: (object) $this->items);
     }
@@ -168,6 +176,28 @@ new class extends Component
                             <button type="button" x-on:click="$store.ui.cart = false" class="mt-2.5 h-11 rounded-full bg-brand px-[22px] text-sm font-bold text-white hover:bg-brand-dark">{{ __('shop.cart_drawer.continue') }}</button>
                         </div>
                     @endforelse
+
+                    @if ($this->companions->isNotEmpty())
+                        <div class="mt-5 flex flex-col gap-2 rounded-2xl bg-[#F6F9FF] p-3">
+                            <span class="px-1 text-[13px] font-extrabold text-navy">{{ __('product.companions') }}</span>
+                            @foreach ($this->companions as $item)
+                                <div wire:key="cart-companion-{{ $item['id'] }}" class="flex items-center gap-3 rounded-xl bg-white p-2">
+                                    <a href="{{ $item['url'] }}" wire:navigate x-on:click="$store.ui.cart = false" class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-[#F1F5FC] font-display font-extrabold text-brand">
+                                        @if ($item['image'])
+                                            <img src="{{ $item['image'] }}" alt="" loading="lazy" class="size-full object-contain">
+                                        @else
+                                            {{ mb_substr($item['brand'], 0, 1) }}
+                                        @endif
+                                    </a>
+                                    <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                                        <a href="{{ $item['url'] }}" wire:navigate x-on:click="$store.ui.cart = false" class="line-clamp-2 text-xs leading-[1.35] font-semibold text-navy hover:text-brand">{{ $item['name'] }}</a>
+                                        <span class="font-display text-sm font-extrabold">{{ $item['priceLabel'] }}</span>
+                                    </span>
+                                    <button type="button" wire:click="add({{ $item['id'] }})" wire:loading.attr="disabled" aria-label="{{ __('shop.add_to_cart') }}" class="grid size-10 shrink-0 place-items-center rounded-full bg-tint text-xl font-bold text-brand hover:bg-brand hover:text-white disabled:opacity-60">+</button>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
                 </div>
 
                 <div class="flex flex-col gap-3.5 border-t border-line px-6 pt-5 pb-6">

@@ -12,6 +12,7 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -42,9 +43,14 @@ class PriceAlertResource extends Resource
             ->columns([
                 TextColumn::make('product_id')
                     ->label(__('admin.price_alerts.product'))
-                    ->state(fn (PriceAlert $record) => Catalog::find($record->product_id)['name'] ?? '#'.$record->product_id)
-                    ->url(fn (PriceAlert $record) => Catalog::find($record->product_id)['url'] ?? null, shouldOpenInNewTab: true)
+                    ->state(fn (PriceAlert $record) => static::product($record)['name'] ?? '#'.$record->product_id)
+                    ->url(fn (PriceAlert $record) => static::product($record)['url'] ?? null, shouldOpenInNewTab: true)
                     ->wrap(),
+                TextColumn::make('kind')
+                    ->label(__('admin.price_alerts.kind'))
+                    ->badge()
+                    ->color(fn (string $state) => $state === PriceAlert::STOCK ? 'warning' : 'primary')
+                    ->formatStateUsing(fn (string $state) => __("admin.price_alerts.kinds.$state")),
                 TextColumn::make('contact')
                     ->label(__('admin.price_alerts.contact'))
                     ->description(fn (PriceAlert $record) => __("admin.price_alerts.channels.{$record->channel}"))
@@ -69,6 +75,9 @@ class PriceAlertResource extends Resource
                     ->sortable(),
             ])
             ->filters([
+                SelectFilter::make('kind')
+                    ->label(__('admin.price_alerts.kind'))
+                    ->options(__('admin.price_alerts.kinds')),
                 TernaryFilter::make('notified')
                     ->label(__('admin.price_alerts.notified'))
                     ->queries(
@@ -82,6 +91,11 @@ class PriceAlertResource extends Resource
             ->toolbarActions([
                 DeleteBulkAction::make(),
             ]);
+    }
+
+    protected static function product(PriceAlert $record): ?array
+    {
+        return Catalog::find($record->product_id) ?? Catalog::soldOut($record->product_id);
     }
 
     public static function getPages(): array

@@ -1,10 +1,12 @@
 <?php
 
 use App\Models\OrderItem;
+use App\Models\Referral;
 use App\Models\User;
 use App\Support\Cart;
 use App\Support\Catalog;
 use App\Support\ProductServices;
+use App\Support\Referrals;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -14,7 +16,7 @@ use Livewire\Component;
 
 new class extends Component
 {
-    public const TABS = ['overview', 'orders', 'wishlist', 'addresses', 'profile'];
+    public const TABS = ['overview', 'orders', 'wishlist', 'addresses', 'invite', 'profile'];
 
     #[Url(except: 'overview')]
     public string $tab = 'overview';
@@ -39,11 +41,22 @@ new class extends Component
 
     public function mount(): void
     {
-        if (! in_array($this->tab, self::TABS, true)) {
+        if (! in_array($this->tab, $this->tabs(), true)) {
             $this->tab = 'overview';
         }
 
         $this->fillProfile();
+    }
+
+    protected function tabs(): array
+    {
+        return Referrals::enabled() ? self::TABS : array_values(array_diff(self::TABS, ['invite']));
+    }
+
+    #[Computed]
+    public function referrals()
+    {
+        return Referral::query()->where('referrer_id', $this->user->id)->with(['order', 'promoCode'])->latest('id')->limit(50)->get();
     }
 
     #[Computed]
@@ -66,7 +79,7 @@ new class extends Component
 
     public function show(string $tab): void
     {
-        $this->tab = in_array($tab, self::TABS, true) ? $tab : 'overview';
+        $this->tab = in_array($tab, $this->tabs(), true) ? $tab : 'overview';
         $this->resetErrorBag();
         $this->profileSaved = false;
         $this->passwordUpdated = false;
@@ -274,8 +287,10 @@ new class extends Component
         'orders' => 'M6 7h12l-1 13H7zM9 7a3 3 0 0 1 6 0',
         'wishlist' => 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z',
         'addresses' => 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+        'invite' => 'M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7S10.5 3 8 3a2 2 0 0 0 0 4zM12 7s1.5-4 4-4a2 2 0 0 1 0 4z',
         'profile' => 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1.5-4 4.5-6 8-6s6.5 2 8 6',
     ];
+    $icons = App\Support\Referrals::enabled() ? $icons : array_diff_key($icons, ['invite' => true]);
     $inputClass = 'h-[50px] rounded-[14px] border-[1.5px] bg-white px-4 text-[15px] font-medium text-navy outline-0 focus:border-brand';
 @endphp
 
@@ -512,6 +527,59 @@ new class extends Component
                         <button type="submit" wire:loading.attr="disabled" class="h-11 rounded-xl bg-brand text-sm font-bold text-white hover:bg-brand-dark disabled:opacity-60">{{ __('account.addresses.add') }}</button>
                     </form>
                 </div>
+            @endif
+
+            @if ($tab === 'invite')
+                @php($inviteLink = App\Support\Referrals::link($this->user))
+                <h1 class="m-0 text-[26px] font-extrabold tracking-[0.3px] sm:text-[30px]">{{ __('account.invite.title') }}</h1>
+                <div class="flex flex-col gap-5 rounded-3xl border border-line-mid bg-white px-5 py-6 sm:px-8 sm:py-7">
+                    <p class="m-0 max-w-[620px] text-sm leading-relaxed text-muted">{{ __('account.invite.text', ['friend' => App\Support\Referrals::value('referral_friend_percent')]) }}@if (App\Support\Referrals::value('referral_reward_percent') > 0) {{ __('account.invite.reward', ['reward' => App\Support\Referrals::value('referral_reward_percent')]) }}@endif</p>
+                    <div class="flex flex-col gap-2.5 sm:flex-row">
+                        <input type="text" readonly value="{{ $inviteLink }}" x-on:focus="$el.select()" aria-label="{{ __('account.invite.link') }}" class="{{ $inputClass }} min-w-0 shrink-0 border-line sm:flex-1 sm:shrink">
+                        <button
+                            type="button"
+                            x-on:click="navigator.clipboard && navigator.clipboard.writeText(@js($inviteLink)).then(() => $store.toast.show(@js(__('product.link_copied')), false, 2000))"
+                            class="h-[50px] shrink-0 rounded-[14px] bg-brand px-6 text-sm font-bold text-white hover:bg-brand-dark"
+                        >{{ __('account.invite.copy') }}</button>
+                        <button
+                            type="button"
+                            x-data
+                            x-show="navigator.share"
+                            x-cloak
+                            x-on:click="navigator.share({ url: @js($inviteLink) }).catch(() => {})"
+                            class="h-[50px] shrink-0 rounded-[14px] bg-tint px-6 text-sm font-bold text-brand hover:bg-tint-strong"
+                        >{{ __('account.invite.share') }}</button>
+                    </div>
+                    <span class="text-[13px] text-muted">{{ __('account.invite.code') }} <strong class="font-display text-navy">{{ App\Support\Referrals::codeFor($this->user) }}</strong></span>
+                    <ul class="m-0 flex list-disc flex-col gap-1.5 pl-5 text-[13px] leading-normal text-muted">
+                        <li>{{ __('account.invite.rule_first') }}</li>
+                        @if ($minimum = App\Support\Referrals::value('referral_min_subtotal'))
+                            <li>{{ __('account.invite.rule_minimum', ['amount' => Catalog::money($minimum)]) }}</li>
+                        @endif
+                        @if ($maximum = App\Support\Referrals::value('referral_max_discount'))
+                            <li>{{ __('account.invite.rule_maximum', ['amount' => Catalog::money($maximum)]) }}</li>
+                        @endif
+                    </ul>
+                </div>
+
+                @if ($this->referrals->isNotEmpty())
+                    <div class="flex flex-col rounded-3xl border border-line-mid bg-white px-5 py-5 sm:px-8">
+                        <span class="mb-2 text-base font-extrabold">{{ __('account.invite.list') }}</span>
+                        @foreach ($this->referrals as $referral)
+                            @php($state = $referral->state())
+                            <div wire:key="referral-{{ $referral->id }}" class="flex flex-wrap items-center justify-between gap-3 border-t border-[#F0F3F8] py-3 text-sm">
+                                <span class="text-muted">{{ $referral->created_at->format('d.m.Y') }}</span>
+                                <span @class(['font-bold', 'text-ok' => $state === 'earned', 'text-muted' => $state !== 'earned'])>
+                                    {{ __("account.invite.states.$state") }}
+                                    @if ($state === 'earned')
+                                        <span class="font-display text-navy select-all">{{ $referral->promoCode->code }}</span>
+                                        <span class="font-normal text-muted">−{{ $referral->promoCode->percent }}%, {{ __('account.invite.until', ['date' => $referral->promoCode->ends_at?->format('d.m.Y')]) }}</span>
+                                    @endif
+                                </span>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
             @endif
 
             @if ($tab === 'profile')

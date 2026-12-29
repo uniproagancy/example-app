@@ -33,12 +33,30 @@ return [
     'sms' => [
         'placed' => 'შეკვეთა :number მიღებულია. ჯამი :amount. მალე დაგიკავშირდებით. :site',
         'staff' => 'ახალი შეკვეთა :number, :amount. :name :phone',
+        'back_in_stock' => ':site: ":product" ისევ მარაგშია — :price. :url',
         'price_drop' => ':site: ":product" გაიაფდა — ახლა :price. :url',
         'status' => [
             'confirmed' => 'შეკვეთა :number დადასტურდა და მზადდება გასაგზავნად. :site',
             'completed' => 'შეკვეთა :number მიწოდებულია. მადლობა, რომ :site აირჩიეთ!',
             'cancelled' => 'შეკვეთა :number გაუქმდა. კითხვებისთვის: :phone. :site',
         ],
+    ],
+
+    'back_in_stock' => [
+        'subject' => ':product ისევ მარაგშია — :site',
+        'greeting' => 'გამარჯობა!',
+        'intro' => 'პროდუქტი, რომელსაც ელოდებოდით — :product — ისევ მარაგშია.',
+        'price' => 'ფასი: :price.',
+        'action' => 'პროდუქტის ნახვა',
+        'outro' => 'ეს შეტყობინება ერთჯერადია.',
+    ],
+
+    'referral' => [
+        'subject' => 'თქვენი :percent% ფასდაკლება — :site',
+        'greeting' => 'გამარჯობა!',
+        'intro' => 'თქვენმა მოწვეულმა მეგობარმა პირველი შეკვეთა მიიღო. მადლობა!',
+        'code' => 'თქვენი კოდია :code — :percent% ფასდაკლება ერთ შეკვეთაზე, მოქმედებს :date-მდე.',
+        'action' => 'კატალოგის ნახვა',
     ],
 
     'price_drop' => [

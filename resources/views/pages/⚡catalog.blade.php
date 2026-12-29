@@ -573,6 +573,16 @@ new class extends Component
     </h1>
     @endif
 
+    @if ($node && App\Support\Conditioner::isCategory($node['id']))
+        <a href="{{ route('conditioner') }}" wire:navigate class="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-tint px-5 py-4 text-navy hover:bg-tint-strong hover:text-navy sm:px-7">
+            <span class="flex min-w-0 flex-col gap-1">
+                <span class="text-base font-extrabold sm:text-lg">{{ __('pages.conditioner.banner') }}</span>
+                <span class="text-[13px] text-muted">{{ __('pages.conditioner.banner_text') }}</span>
+            </span>
+            <span class="flex h-11 items-center rounded-full bg-brand px-6 text-sm font-bold text-white">{{ __('pages.conditioner.start') }}</span>
+        </a>
+    @endif
+
     @if ($landing)
         <div class="mt-7 grid auto-rows-[140px] grid-cols-2 gap-2.5 sm:auto-rows-[170px] sm:grid-cols-4 sm:gap-3.5 lg:auto-rows-[190px] lg:grid-cols-5">
             @foreach ($tiles as $index => $tile)

@@ -9,11 +9,17 @@ use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['product_id', 'user_id', 'contact', 'channel', 'price', 'notified_price', 'locale', 'notified_at'])]
+#[Fillable(['product_id', 'user_id', 'contact', 'channel', 'kind', 'price', 'notified_price', 'locale', 'notified_at'])]
 class PriceAlert extends Model
 {
     use HasFactory;
     use MassPrunable;
+
+    public const PRICE = 'price';
+
+    public const STOCK = 'stock';
+
+    protected $attributes = ['kind' => self::PRICE];
 
     public const CHANNELS = ['mail', 'sms'];
 

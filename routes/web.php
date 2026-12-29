@@ -9,6 +9,7 @@ use App\Http\Controllers\JsonUploadController;
 use App\Http\Controllers\OrderPrintController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PublicFileController;
+use App\Http\Controllers\ReferralLinkController;
 use App\Http\Controllers\SearchSuggestController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\SerialPhotoController;
@@ -39,6 +40,8 @@ Route::post('/import-push/{supplier}', [ImportPushController::class, 'store'])->
 Route::get('/cart/restore/{token}', CartRestoreController::class)->middleware(['signed', 'throttle:30,1'])->name('cart.restore');
 
 Route::get('/w/{number}', WarrantyLinkController::class)->middleware(['signed', 'throttle:30,1'])->name('warranty.link');
+
+Route::get('/r/{code}', ReferralLinkController::class)->where('code', '[A-Za-z0-9]{4,20}')->middleware('throttle:30,1')->name('referral.link');
 
 Route::get('/feed/facebook.xml', [FeedController::class, 'facebook'])->name('feed.facebook');
 Route::get('/feed/google.xml', [FeedController::class, 'google'])->name('feed.google');
@@ -79,6 +82,8 @@ Route::prefix(LaravelLocalization::setLocale())
         Route::livewire('offers', 'pages::offers')->name('offers')->middleware(CacheGuestPages::class);
 
         Route::livewire('offers/{offer}', 'pages::offer')->name('offers.show')->middleware(CacheGuestPages::class);
+
+        Route::livewire('conditioner', 'pages::conditioner')->name('conditioner')->middleware(CacheGuestPages::class);
 
         Route::livewire('info/{slug}', 'pages::info')->name('page')->middleware(CacheGuestPages::class);
 

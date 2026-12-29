@@ -72,6 +72,18 @@ class Catalog
         return static::findMany([(int) $id])->first();
     }
 
+    public static function soldOut(int $id): ?array
+    {
+        return once(fn () => static::build(static::load([$id], soldOut: true), app()->getLocale())->first());
+    }
+
+    public static function soldOutBySlug(string $slug): ?array
+    {
+        $id = DB::table('product_translations')->where('slug', $slug)->value('product_id');
+
+        return $id ? static::soldOut((int) $id) : null;
+    }
+
     public static function findMany(array $ids): Collection
     {
         $ids = array_values(array_unique(array_map('intval', $ids)));
@@ -113,12 +125,12 @@ class Catalog
             ->values();
     }
 
-    public static function visibleProducts(): Builder
+    public static function visibleProducts(bool $soldOut = false): Builder
     {
         return DB::table('products')
             ->where('products.is_active', true)
             ->whereNull('products.deleted_at')
-            ->where('products.stock', '>', 0);
+            ->where('products.stock', $soldOut ? '<=' : '>', 0);
     }
 
     public static function categoryCounts(): Collection
@@ -727,18 +739,15 @@ class Catalog
         return Cache::rememberForever(self::CACHE_KEY, fn () => static::load());
     }
 
-    protected static function load(?array $ids = null): array
+    protected static function load(?array $ids = null, bool $soldOut = false): array
     {
         $whole = $ids === null;
-        $live = fn () => static::visibleProducts()->select('products.id')
+        $live = fn () => static::visibleProducts($soldOut)->select('products.id')
             ->when(! $whole, fn ($query) => $query->whereIn('products.id', $ids));
 
         return [
-            'products' => DB::table('products')
+            'products' => static::visibleProducts($soldOut)
                 ->leftJoin('brands', fn ($join) => $join->on('brands.id', '=', 'products.brand_id')->whereNull('brands.deleted_at'))
-                ->where('products.is_active', true)
-                ->whereNull('products.deleted_at')
-                ->where('products.stock', '>', 0)
                 ->when(! $whole, fn ($query) => $query->whereIn('products.id', $ids))
                 ->orderByDesc('products.priority')
                 ->orderBy('products.position')

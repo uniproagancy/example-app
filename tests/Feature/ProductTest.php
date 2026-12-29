@@ -95,17 +95,27 @@ class ProductTest extends TestCase
 
         $controller->update(['stock' => 0]);
 
+        $this->get('/ka/product/sony-dualsense-edge-wireless-controller')
+            ->assertOk()
+            ->assertSee(__('product.out_of_stock'))
+            ->assertSee(__('product.stock_alert.title'))
+            ->assertSee('https://schema.org/OutOfStock', false)
+            ->assertDontSee(__('product.quick.title'))
+            ->assertDontSee(__('product.add_to_cart'));
+
+        $controller->update(['is_active' => false]);
+
         $this->get('/ka/product/sony-dualsense-edge-wireless-controller')->assertNotFound();
     }
 
-    public function test_a_product_sold_out_after_the_catalog_was_cached_gives_not_found_instead_of_an_error(): void
+    public function test_a_product_sold_out_after_the_catalog_was_cached_opens_as_sold_out_instead_of_an_error(): void
     {
         $this->refreshApplicationWithLocale('ka');
 
         Catalog::products();
         Product::query()->where('sku', 'ds')->toBase()->update(['stock' => 0]);
 
-        $this->get('/ka/product/sony-dualsense-edge-wireless-controller')->assertNotFound();
+        $this->get('/ka/product/sony-dualsense-edge-wireless-controller')->assertOk()->assertSee(__('product.out_of_stock'));
     }
 
     public function test_product_cards_link_to_product_pages(): void

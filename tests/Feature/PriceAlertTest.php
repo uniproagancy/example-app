@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\PriceAlert;
 use App\Models\Product;
+use App\Notifications\BackInStockNotification;
 use App\Notifications\PriceDropNotification;
 use App\Support\Catalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -89,5 +90,36 @@ class PriceAlertTest extends TestCase
 
         $this->artisan('price-alerts:send')->assertSuccessful();
         Notification::assertSentTimes(PriceDropNotification::class, 1);
+    }
+
+    public function test_a_sold_out_product_takes_a_stock_alert_that_goes_out_when_it_returns(): void
+    {
+        Notification::fake();
+        $speaker = $this->speaker();
+        $price = (float) $speaker->price;
+        PriceAlert::factory()->create(['product_id' => $speaker->id, 'contact' => 'nino@mail.ge', 'price' => $price]);
+        $speaker->update(['stock' => 0]);
+
+        Livewire::test('price-alert', ['productId' => $speaker->id])
+            ->assertSee(__('product.stock_alert.title'))
+            ->set('contact', 'nino@mail.ge')
+            ->call('subscribe')
+            ->assertHasNoErrors()
+            ->assertSee(__('product.stock_alert.sent'));
+
+        $this->assertEqualsCanonicalizing(['price', 'stock'], PriceAlert::query()->pluck('kind')->all());
+
+        $this->artisan('price-alerts:send')->assertSuccessful();
+        Notification::assertNothingSent();
+
+        $speaker->update(['stock' => 4, 'price' => $price + 100]);
+
+        $this->artisan('price-alerts:send')->assertSuccessful();
+        $this->artisan('price-alerts:send')->assertSuccessful();
+
+        Notification::assertSentTimes(BackInStockNotification::class, 1);
+        Notification::assertSentTimes(PriceDropNotification::class, 0);
+        $this->assertNotNull(PriceAlert::query()->where('kind', 'stock')->sole()->notified_at);
+        $this->assertNull(PriceAlert::query()->where('kind', 'price')->sole()->notified_at);
     }
 }

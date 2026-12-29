@@ -16,6 +16,7 @@ use App\Models\PaymentCallback;
 use App\Models\PaymentTransaction;
 use App\Models\PriceAlert;
 use App\Models\PromoCode;
+use App\Models\Referral;
 use App\Models\User;
 use App\Support\Cart;
 use App\Support\RecentlyViewed;
@@ -42,7 +43,7 @@ class CacheGuestPages
     public const VISITOR_MODELS = [
         AbandonedCart::class, ActivityLog::class, Address::class, ContactMessage::class, Favorite::class, Invoice::class,
         Order::class, OrderEvent::class, OrderItem::class, OrderPixelData::class, PaymentCallback::class,
-        PaymentTransaction::class, PriceAlert::class, PromoCode::class, User::class,
+        PaymentTransaction::class, PriceAlert::class, PromoCode::class, Referral::class, User::class,
     ];
 
     protected static bool $dirty = false;

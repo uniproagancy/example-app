@@ -9,6 +9,7 @@ use App\Services\Orders\OrderNotifier;
 use App\Services\Sms\SmsOffice;
 use App\Support\Company;
 use App\Support\Locales;
+use App\Support\Referrals;
 use App\Support\Site;
 use App\Support\Warranty;
 use App\Support\WebpImage;
@@ -36,7 +37,7 @@ class ManageSettings extends Page
 {
     use AdminOnlyPage;
 
-    public const KEYS = ['logo', 'logo_with_name', 'site_name', 'phone', 'hotline', 'email', 'hours_week', 'hours_sunday', ...Site::SOCIAL_NETWORKS, 'messenger', 'seo_image', 'google_site_verification', 'order_alert_emails', 'order_alert_phone', 'notify_buyer_mail', 'notify_buyer_sms', 'ga4_id', 'facebook_pixel_id', Warranty::SETTING, ...Company::KEYS];
+    public const KEYS = ['logo', 'logo_with_name', 'site_name', 'phone', 'hotline', 'email', 'hours_week', 'hours_sunday', ...Site::SOCIAL_NETWORKS, 'messenger', 'seo_image', 'google_site_verification', 'order_alert_emails', 'order_alert_phone', 'notify_buyer_mail', 'notify_buyer_sms', 'ga4_id', 'facebook_pixel_id', Warranty::SETTING, 'referral_friend_percent', 'referral_reward_percent', 'referral_min_subtotal', 'referral_max_discount', 'referral_reward_days', ...Company::KEYS];
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCog6Tooth;
 
@@ -68,6 +69,8 @@ class ManageSettings extends Page
             'logo_with_name' => (bool) Setting::get('logo_with_name'),
             'notify_buyer_mail' => OrderNotifier::enabled('notify_buyer_mail'),
             'notify_buyer_sms' => OrderNotifier::enabled('notify_buyer_sms'),
+            ...collect(Referrals::DEFAULTS)->map(fn (int $default, string $key) => Referrals::value($key))->all(),
+            'referral_enabled' => Setting::get('referral_enabled') === '1',
             'status_sms' => OrderNotifier::statusSmsList(),
             'bank_accounts' => Company::bankAccounts(),
         ]);
@@ -249,6 +252,49 @@ class ManageSettings extends Page
                             ->maxLength(32),
                     ])
                     ->columnSpanFull(),
+                Section::make(__('admin.referrals.section'))
+                    ->description(__('admin.referrals.section_help'))
+                    ->columns(2)
+                    ->schema([
+                        Toggle::make('referral_enabled')
+                            ->label(__('admin.referrals.enabled'))
+                            ->columnSpanFull(),
+                        TextInput::make('referral_friend_percent')
+                            ->label(__('admin.referrals.friend_percent'))
+                            ->integer()
+                            ->required()
+                            ->minValue(1)
+                            ->maxValue(50)
+                            ->suffix('%'),
+                        TextInput::make('referral_reward_percent')
+                            ->label(__('admin.referrals.reward_percent'))
+                            ->helperText(__('admin.referrals.reward_percent_help'))
+                            ->integer()
+                            ->required()
+                            ->minValue(0)
+                            ->maxValue(50)
+                            ->suffix('%'),
+                        TextInput::make('referral_min_subtotal')
+                            ->label(__('admin.referrals.min_subtotal'))
+                            ->integer()
+                            ->required()
+                            ->minValue(0)
+                            ->suffix('₾'),
+                        TextInput::make('referral_max_discount')
+                            ->label(__('admin.referrals.max_discount'))
+                            ->helperText(__('admin.referrals.max_discount_help'))
+                            ->integer()
+                            ->required()
+                            ->minValue(0)
+                            ->suffix('₾'),
+                        TextInput::make('referral_reward_days')
+                            ->label(__('admin.referrals.reward_days'))
+                            ->integer()
+                            ->required()
+                            ->minValue(1)
+                            ->maxValue(730),
+                    ])
+                    ->columnSpanFull(),
                 Section::make(__('admin.settings.analytics'))
                     ->description(__('admin.settings.analytics_help'))
                     ->columns(2)
@@ -346,7 +392,7 @@ class ManageSettings extends Page
                 Setting::put($key, implode(',', array_intersect(Order::NOTIFIABLE_STATUSES, (array) $value)) ?: null);
             } elseif ($key === 'bank_accounts') {
                 Setting::put($key, json_encode(array_values((array) $value), JSON_UNESCAPED_UNICODE));
-            } elseif (in_array($key, ['notify_buyer_mail', 'notify_buyer_sms'], true)) {
+            } elseif (in_array($key, ['notify_buyer_mail', 'notify_buyer_sms', 'referral_enabled'], true)) {
                 Setting::put($key, $value ? '1' : '0');
             } elseif (in_array($key, static::keys(), true)) {
                 Setting::put($key, filled($value) ? (string) $value : null);

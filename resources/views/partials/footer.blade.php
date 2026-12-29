@@ -48,6 +48,9 @@
             @if (App\Models\Offer::listing()->isNotEmpty())
                 <a href="{{ route('offers') }}" wire:navigate class="text-sm font-medium text-foot hover:text-white">{{ __('pages.offers.title') }}</a>
             @endif
+            @if (App\Support\Conditioner::categories()->isNotEmpty())
+                <a href="{{ route('conditioner') }}" wire:navigate class="text-sm font-medium text-foot hover:text-white">{{ __('pages.conditioner.title') }}</a>
+            @endif
         </div>
 
         <div class="flex flex-col gap-3">

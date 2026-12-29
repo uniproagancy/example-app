@@ -9,6 +9,7 @@ use App\Services\Orders\OrderNotifier;
 use App\Services\Payments\BankHandoff;
 use App\Support\Cart;
 use App\Support\Catalog;
+use App\Support\Referrals;
 use App\Support\Site;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -74,7 +75,27 @@ new class extends Component
 
         $this->payment = (string) $this->methods->first()?->code;
 
+        $this->applyInvitation();
         $this->trackCheckoutStarted();
+    }
+
+    protected function applyInvitation(): void
+    {
+        $code = Referrals::invitedBy();
+
+        if ($code === null || ! PromoCode::findUsable($code, $this->totals['subtotal']) || ! $this->invitationAllowed($code)) {
+            return;
+        }
+
+        $this->promoInput = $code;
+        $this->applyPromo();
+    }
+
+    protected function invitationAllowed(?string $code): bool
+    {
+        $owner = Referrals::owner($code);
+
+        return $owner === null || Referrals::allows($owner, auth()->user(), $this->phone, $this->email);
     }
 
     protected function trackCheckoutStarted(): void
@@ -197,10 +218,24 @@ new class extends Component
             return;
         }
 
+        if (! $this->invitationAllowed($promo->code)) {
+            $this->refuseInvitation();
+
+            return;
+        }
+
         $this->promoCode = $promo->code;
         $this->promoInput = $promo->code;
         $this->promoFailed = false;
         $this->promoMessage = __('checkout.promo_applied', ['percent' => $promo->percent]);
+        unset($this->totals);
+    }
+
+    protected function refuseInvitation(): void
+    {
+        $this->promoCode = null;
+        $this->promoFailed = true;
+        $this->promoMessage = __('checkout.promo_first_order');
         unset($this->totals);
     }
 
@@ -220,6 +255,12 @@ new class extends Component
 
         if ($lines === []) {
             throw ValidationException::withMessages(['cart' => __('checkout.empty')]);
+        }
+
+        if ($this->totals['promo'] && ! $this->invitationAllowed($this->totals['promo'])) {
+            $this->refuseInvitation();
+
+            throw ValidationException::withMessages(['promo' => __('checkout.promo_first_order')]);
         }
 
         $throttleKey = 'checkout:'.request()->ip();
@@ -268,9 +309,12 @@ new class extends Component
                 'total' => $line['subtotal'],
             ])->all());
 
+            Referrals::record($order);
+
             return $order;
         });
 
+        Referrals::forget();
         Cart::clear();
         AbandonedCart::recover($order);
         $this->dispatch('cart-refresh');

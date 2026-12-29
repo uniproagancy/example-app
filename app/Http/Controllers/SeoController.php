@@ -7,6 +7,7 @@ use App\Models\Offer;
 use App\Models\Page;
 use App\Support\Catalog;
 use App\Support\CategoryTree;
+use App\Support\Conditioner;
 use App\Support\Locales;
 use App\Support\Seo;
 use Illuminate\Http\Response;
@@ -63,7 +64,7 @@ class SeoController extends Controller
 
     protected function entries(): Collection
     {
-        $static = collect(['/', '/catalog', '/promotions', '/about', '/contact'])
+        $static = collect(['/', '/catalog', '/promotions', '/about', '/contact', ...(Conditioner::products()->isNotEmpty() ? ['/conditioner'] : [])])
             ->map(fn (string $path) => ['alternates' => $this->localized(fn () => $path), 'images' => []]);
 
         $pages = Page::query()->active()->pluck('slug')

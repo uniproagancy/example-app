@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\PriceAlert;
+use App\Notifications\BackInStockNotification;
 use App\Notifications\PriceDropNotification;
 use App\Services\Sms\SmsOffice;
 use App\Support\Catalog;
@@ -16,7 +17,7 @@ class SendPriceAlerts extends Command
 {
     protected $signature = 'price-alerts:send';
 
-    protected $description = 'Tell shoppers who asked about a product that its price went down';
+    protected $description = 'Tell shoppers who asked about a product that its price went down or that it is back in stock';
 
     public function handle(SmsOffice $sms): int
     {
@@ -28,7 +29,7 @@ class SendPriceAlerts extends Command
                 app()->setLocale($alert->locale);
                 $product = Catalog::find($alert->product_id);
 
-                if (! $product || ! $product['inStock'] || (float) $product['price'] >= (float) $alert->price) {
+                if (! $product || ! $product['inStock'] || ($alert->kind !== PriceAlert::STOCK && (float) $product['price'] >= (float) $alert->price)) {
                     continue;
                 }
 
@@ -47,16 +48,20 @@ class SendPriceAlerts extends Command
 
     protected function notify(SmsOffice $sms, PriceAlert $alert, array $product): bool
     {
+        $isStock = $alert->kind === PriceAlert::STOCK;
+
         try {
             if ($alert->channel === 'mail') {
-                Notification::route('mail', $alert->contact)->notify(
-                    (new PriceDropNotification($product['name'], $product['url'], (float) $alert->price, (float) $product['price']))->locale($alert->locale),
-                );
+                $notification = $isStock
+                    ? new BackInStockNotification($product['name'], $product['url'], (float) $product['price'])
+                    : new PriceDropNotification($product['name'], $product['url'], (float) $alert->price, (float) $product['price']);
+
+                Notification::route('mail', $alert->contact)->notify($notification->locale($alert->locale));
 
                 return true;
             }
 
-            return $sms->send($alert->contact, __('notifications.sms.price_drop', [
+            return $sms->send($alert->contact, __($isStock ? 'notifications.sms.back_in_stock' : 'notifications.sms.price_drop', [
                 'site' => Site::name(),
                 'product' => mb_strimwidth($product['name'], 0, 60, '…'),
                 'price' => Catalog::money($product['price']),

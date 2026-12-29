@@ -6,6 +6,7 @@ use App\Support\Warranty;
 use App\Services\Facebook\Pixel;
 use App\Support\Catalog;
 use App\Support\CategoryTree;
+use App\Support\Companions;
 use App\Support\Locales;
 use App\Support\ProductServices;
 use App\Support\RecentlyViewed;
@@ -26,7 +27,15 @@ new class extends Component
         if (! $product) {
             $product = Catalog::findBySlugInAnyLocale($slug) ?? $this->mergedProduct($slug);
 
-            abort_unless($product, 404);
+            if (! $product) {
+                $soldOut = Catalog::soldOutBySlug($slug);
+
+                abort_unless($soldOut, 404);
+
+                $this->productId = $soldOut['id'];
+
+                return;
+            }
 
             $this->redirect($product['url'], navigate: true);
 
@@ -56,7 +65,7 @@ new class extends Component
 
     public function render()
     {
-        $product = Catalog::find($this->productId);
+        $product = Catalog::find($this->productId) ?? Catalog::soldOut($this->productId);
 
         abort_unless($product, 404);
 
@@ -111,6 +120,7 @@ new class extends Component
             'product' => $product,
             'breadcrumbs' => $trail,
             'specs' => $specs,
+            'companions' => $product['inStock'] ? Companions::forProduct($product) : collect(),
             'similar' => $product ? Catalog::similar($product) : collect(),
             'recentProducts' => RecentlyViewed::products($product['id'] ?? null),
             'variants' => $product ? Catalog::variantSwitchers($product) : [],
@@ -475,6 +485,25 @@ new class extends Component
             </div>
         @endforeach
     </section>
+
+    @if ($companions->isNotEmpty())
+        <section id="companions" x-data="carousel" class="mt-12">
+            <div class="mb-5 flex items-center justify-between gap-4">
+                <h2 class="m-0 text-2xl font-extrabold tracking-[0.3px]">{{ __('product.companions') }}</h2>
+                <div class="flex gap-1.5">
+                    <button type="button" x-on:click="scroll(-1)" aria-label="{{ __('shop.prev') }}" class="grid size-10 place-items-center rounded-full bg-soft text-navy hover:bg-brand hover:text-white">{!! $iconSvg('<path d="m15 6-6 6 6 6"/>', 15, 2.4) !!}</button>
+                    <button type="button" x-on:click="scroll(1)" aria-label="{{ __('shop.next') }}" class="grid size-10 place-items-center rounded-full bg-soft text-navy hover:bg-brand hover:text-white">{!! $iconSvg('<path d="m9 6 6 6-6 6"/>', 15, 2.4) !!}</button>
+                </div>
+            </div>
+            <div x-ref="track" class="carousel auto-cols-[calc((100%-10px)/2)] gap-2.5 sm:auto-cols-[calc((100%-40px)/3)] sm:gap-5 lg:auto-cols-[calc((100%-60px)/4)] xl:auto-cols-[calc((100%-80px)/5)]">
+                @foreach ($companions as $item)
+                    <div wire:key="companion-{{ $item['id'] }}">
+                        @include('partials.product-card', ['product' => $item])
+                    </div>
+                @endforeach
+            </div>
+        </section>
+    @endif
 
     @php($hasSpecs = $specs->isNotEmpty() || $product['colors'] || $product['storages'])
     @php($hasDescription = filled($product['description']))
